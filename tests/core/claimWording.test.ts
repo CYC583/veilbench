@@ -44,4 +44,38 @@ describe('public claim wording', () => {
     expect(sanitizedText).not.toContain('November 18, 2026');
     for (const term of ['50%', 'Net-90', '36 months']) expect(sanitizedText).toContain(term);
   });
+
+  describe('Devpost text', () => {
+    const devpost = read('DEVPOST_SUBMISSION.md');
+
+    it('VB-002: has no leftover TODO-style lines; every open field is one [[YC-FILL: ...]] marker', () => {
+      expect(devpost).not.toMatch(/\bTODO\b|\bTBD\b|\bXXX\b|\[ \]/);
+      const markers = devpost.match(/\[\[YC-FILL: [^\]]+\]\]/g) ?? [];
+      // Freelancer test (A8), iOS device evidence (A5), video URL. Lower this as they are filled in.
+      expect(markers.length).toBeLessThanOrEqual(3);
+      expect(devpost.replace(/\[\[YC-FILL: [^\]]+\]\]/g, '')).not.toContain('YC-FILL: ');
+      expect(devpost).not.toMatch(/numbers never leave|names and numbers|never sees a number/i);
+    });
+
+    it('VB-005 / VB-022: testing instructions give a no-setup path and an optional Nano path that match the UI', async () => {
+      const section = devpost.slice(devpost.indexOf('## Testing instructions'), devpost.indexOf('## Limitations'));
+      expect(section).toMatch(/Path A: any desktop Chrome/);
+      expect(section).toMatch(/Path B: Gemini Nano on the device \(optional\)/);
+      const { hero: h } = await import('../../src/i18n/ui/hero');
+      const { decision } = await import('../../src/i18n/ui/decision');
+      const { commandBar } = await import('../../src/i18n/ui/commandBar');
+      const { nanoSetup } = await import('../../src/i18n/ui/nanoSetup');
+      // Every control and label the judge is told to look for exists in the UI dictionary, word for word.
+      for (const label of [
+        h.runDemo.en, decision.verify.en, decision.cachedDemo.en, commandBar.nanoReady.en,
+        inspector.downloadPayload.en, inspector.tryLeak.en, inspector.sanitizedHashLabel.en,
+        nanoSetup.cloudTitle.en.replace(':', ''),
+      ]) expect(section, label).toContain(label);
+      // The flags are the same three the README lists.
+      const readme = read('README.md');
+      for (const flag of section.match(/chrome:\/\/flags\/#[\w-]+/g) ?? []) expect(readme).toContain(flag);
+      expect(section.match(/chrome:\/\/flags\/#[\w-]+/g)).toHaveLength(3);
+      expect(section).toContain('veilbench-outbound-payload.txt');
+    });
+  });
 });

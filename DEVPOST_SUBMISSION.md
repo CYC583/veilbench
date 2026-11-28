@@ -2,7 +2,7 @@
 
 > **Tagline (≤ 200 chars):** Hybrid AI that cross-checks your contract and quote. The cloud reasons on relationships only, your device computes the exact gap, and every byte that left is verifiable.
 
-<!-- Before submitting: remove every line that starts with "TODO". Only measured or sourced numbers may be added. -->
+<!-- Not for Devpost: search this file for "YC-FILL" and resolve every marker before pasting. Only measured or sourced numbers may be added. -->
 
 ## The decision
 
@@ -13,11 +13,11 @@ Freelancers and small studios sign client contracts and quotes without a lawyer.
 - In the UK, 31% of freelancers reported completing work and not being paid for it ([IPSE, Late payment within the self-employed sector](https://www.ipse.co.uk/policy/research/financial-wellbeing/late-payment-within-the-self-employed-sector.html)).
 - Pasting the documents into a chatbot is not the answer: in 22.46 million enterprise GenAI prompts, Harmonic Security found 579,113 sensitive-data exposures, 22.3% of them in legal content ([Harmonic Security, 2026](https://www.harmonic.security/resources/what-22-million-enterprise-ai-prompts-reveal-about-shadow-ai-in-2025)).
 
-TODO (A8): add measured results from real freelancer tests (time to find the conflict by hand vs with VeilBench, and whether it was found), with the method. Do not add numbers that were not measured.
+[[YC-FILL: A8 freelancer test. Write one short paragraph with the measured results: number of testers, date, method, time to find the fee conflict by hand vs with VeilBench, and whether it was found. If no test was run, delete this marker and leave nothing in its place.]]
 
 ## Why hybrid is the product
 
-- **Split-Knowledge Reasoning.** The device replaces names and numbers with tokens and computes value-free relations: the cloud sees `[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3] (difference 5–15%)`, never the values. Gemini writes `{{DIFF:[MONEY_AMOUNT_1]-[MONEY_AMOUNT_3]}}`; the browser fills in **$6,000 (12.5%)**. Hiding the numbers usually stops the cloud from reasoning about them; here it can still compare two documents.
+- **Split-Knowledge Reasoning.** The device replaces names, amounts and dates with tokens and computes value-free relations: the cloud sees `[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3] (difference 5–15%)`, never the values. Gemini writes `{{DIFF:[MONEY_AMOUNT_1]-[MONEY_AMOUNT_3]}}`; the browser fills in **$6,000 (12.5%)**. Hiding the amounts usually stops the cloud from reasoning about them; here it can still compare two documents. Contract terms such as 50% and Net-90 are not personal data and stay readable; the Payload Inspector labels both groups.
 - **Parallel hybrid.** The on-device first verdict and the cloud deep audit start together. The decision card shows the first answer and upgrades in place; both timers are on screen.
   - Measured on 2026-11-26: Stage 2 on Gemini Nano (Chrome 158, macOS) took 7.3 s online and 10.8 s offline. In cloud-safe mode (no Nano), the first verdict arrived in 3.7 s and the cross-document audit in 6.6 s on `gemini-3.5-flash-lite`. These are single runs, not averages.
 - **Verify it yourself.** Download the exact outbound payload and run `shasum -a 256`; the digest equals the one on screen. A network egress ledger records every request the page sends (host, bytes, SHA-256) and confirms that each AI Logic request carries only text that passed the Layer 3 circuit breaker. Export it all as `veilbench-outbound.json`.
@@ -41,7 +41,7 @@ TODO (A8): add measured results from real freelancer tests (time to find the con
 | Cross-document audit | `PREFER_IN_CLOUD` (tokens and relations only) | Long, multi-document reasoning |
 | Follow-up chat | `PREFER_IN_CLOUD`, streaming | Multi-turn; questions tokenized locally first |
 | EN → 繁中 translation | `PREFER_ON_DEVICE` | No egress for summaries |
-| Exact gap + decision | deterministic, on-device | Numbers never leave |
+| Exact gap + decision | deterministic, on-device | Raw amounts stay on the device |
 
 `window.LanguageModel` is read only for `availability()` (to show setup help); all inference goes through `firebase/ai`. A unit test enforces this.
 
@@ -49,7 +49,7 @@ TODO (A8): add measured results from real freelancer tests (time to find the con
 
 - **Web (Chrome):** Gemini Nano via Firebase AI Logic; works in any browser in cloud-safe mode.
 - **iOS — VeilBench Pocket:** Apple Foundation Models (`.systemModel()`) for on-device extraction, Gemini (`.geminiModel`) for the tokenized audit, both via Firebase AI Logic; App Check with App Attest; Remote Config for the model chain; Anonymous Authentication and Cloud Firestore for private sessions (offline persistence) and short-lived relays to the web.
-  TODO (A5): state "shown on a real iPhone 18 Pro" only after the device recording exists; otherwise remove iOS from the platform list.
+  [[YC-FILL: A5 iOS evidence. If the real-device recording exists, replace this marker with "Shown on a real iPhone 18 Pro in the video." If it does not, delete this marker and the iOS bullet above, and remove apple-foundation-models and swiftui from Built With.]]
 
 ## Firebase services
 
@@ -115,7 +115,7 @@ Detection is best effort; every outbound byte is shown and checked before sendin
 
 - Live demo: https://veilbench-hybrid-ai.web.app/
 - Repository (Apache-2.0): https://github.com/CYC583/veilbench
-- Video (≤ 3 min, English): TODO — YouTube link
+- Video (≤ 3 min, English): [[YC-FILL: public YouTube URL of the demo video]]
 
 ## Built With
 
