@@ -9,6 +9,46 @@ const roles: readonly SemanticRole[] = [
 ];
 
 const aliasPattern = new RegExp(`\\[(?:${roles.join('|')})_[1-9]\\d*\\]`, 'g');
+const escapedLiteralPattern = new RegExp(`\\[\\[LITERAL:((?:${roles.join('|')})_[1-9]\\d*)\\]\\]`, 'g');
+const zeroWidthChar = /[\u200b\u200c\u200d\u2060\ufeff]/;
+
+export interface NormalizedTextMap {
+  normalized: string;
+  /** For each UTF-16 code unit in `normalized`, its start index in the original string. */
+  origStart: number[];
+  /** For each UTF-16 code unit in `normalized`, its exclusive end index in the original string. */
+  origEnd: number[];
+}
+
+/**
+ * Normalizes text with NFKC and strips zero-width characters (\u200b, \u200c, \u200d, \u2060, \ufeff)
+ * while preserving exact UTF-16 offset mappings back to the original string (VB-053).
+ */
+export function normalizeForDetection(text: string): NormalizedTextMap {
+  let normalized = '';
+  const origStart: number[] = [];
+  const origEnd: number[] = [];
+  for (let i = 0; i < text.length; ) {
+    const cp = text.codePointAt(i)!;
+    const step = cp > 0xffff ? 2 : 1;
+    const ch = text.slice(i, i + step);
+    if (!zeroWidthChar.test(ch)) {
+      const nfkc = ch.normalize('NFKC');
+      normalized += nfkc;
+      for (let k = 0; k < nfkc.length; k++) {
+        origStart.push(i);
+        origEnd.push(i + step);
+      }
+    }
+    i += step;
+  }
+  return { normalized, origStart, origEnd };
+}
+
+/** Strips combining diacritical marks and lowercases for accent-insensitive name matching (VB-051). */
+function foldAccentsAndCase(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
 
 export function findAliases(text: string) {
   return text.matchAll(aliasPattern);
@@ -125,7 +165,25 @@ const patterns: ReadonlyArray<[SemanticRole, RegExp]> = [
   // Addresses with no street-type word: a unit followed by number and street name, and PO boxes.
   ['ADDRESS', /\b(?:Unit|Apt\.?|Apartment|Suite|Ste\.?|Flat|Room|Rm\.?)[ \t]*#?[ \t]*[A-Za-z0-9-]{1,6},[ \t]*\d{1,6}[ \t]+[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,3}/g],
   ['ADDRESS', /\b[Pp]\.?[ \t]?[Oo]\.?[ \t]*[Bb]ox[ \t]+\d{1,7}\b/g],
+  // VB-052: URLs (preserve domain, mask identifying path) and social @handles.
+  ['OTHER_PII', /(?<![\w@])(?:https?:\/\/)?(?:www\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|org|net|io|dev|app|co|me|ai|edu|gov|tw|uk|de|fr|jp|ca|au|info|biz)\/([A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]*[A-Za-z0-9_~/%=-])/gi],
+  ['OTHER_PII', /(?<![\w.+-])(@[A-Za-z0-9_][A-Za-z0-9_.-]{1,30}[A-Za-z0-9_])(?![\w.@])/g],
 ];
+
+/**
+ * Scans URLs and social handles with configurable strategy (VB-052):
+ * - 'path_only' (default): keeps the public domain readable and masks the identifying path.
+ * - 'full': masks the entire URL including domain.
+ */
+export function scanUrlPii(text: string, mode: 'path_only' | 'full' = 'path_only'): RawNanoEntityCandidate[] {
+  const { normalized } = normalizeForDetection(text);
+  const urlRe = /(?<![\w@])((?:https?:\/\/)?(?:www\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|org|net|io|dev|app|co|me|ai|edu|gov|tw|uk|de|fr|jp|ca|au|info|biz)\/([A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]*[A-Za-z0-9_~/%=-]))/gi;
+  const out: RawNanoEntityCandidate[] = [];
+  for (const m of normalized.matchAll(urlRe)) {
+    out.push({ role: 'OTHER_PII', value: mode === 'full' ? m[1] : m[2] });
+  }
+  return out;
+}
 
 const partAfter = /^[ \t]*(?:deposit|retainer|upfront|up-front|advance|per[ -]|\/|each\b|an?[ \t]+(?:hour|day|week|month|year)\b)/i;
 const moneyContext = /(deposit|retainer|advance|upfront|up-front|down[- ]payment|instal?lments?|milestone|balance|remaining|penalt(?:y|ies)|late fee|interest|per[ -](?:hour|day|week|month|year)|hourly|daily|monthly|capped|\bcap\b|liabilit|訂金|定金|頭期款|尾款|違約金|每月|時薪)|(total|fixed fee|engagement fee|contract (?:price|value|sum|amount)|purchase price|總價|總金額|總計|合計|總額)/gi;
@@ -148,27 +206,57 @@ function moneyKindAt(text: string, start: number, end: number): 'total' | 'part'
 }
 
 export function scanDeterministicPii(text: string): RawNanoEntityCandidate[] {
+  const { normalized } = normalizeForDetection(text);
   const candidates: RawNanoEntityCandidate[] = [];
   for (const [role, pattern] of patterns) {
-    for (const match of text.matchAll(pattern)) candidates.push({ role, value: match[1] ?? match[0] });
+    for (const match of normalized.matchAll(pattern)) candidates.push({ role, value: match[1] ?? match[0] });
   }
   return candidates;
 }
 
 // Layer 2b: contextual rules that find parties, people and organizations without Gemini Nano.
 // Order matters: defined-term party roles win over generic PERSON_NAME / ORGANIZATION labels.
-const capWord = `[A-Z][\\w&'.-]*`;
-const personName = `[A-Z][a-z'-]+(?:[ \\t]+[A-Z]\\.)?(?:[ \\t]+[A-Z][a-z'-]+){1,2}`;
+const capWord = `[\\p{Lu}][\\p{L}\\d&'.-]*`;
+const personWord = `[\\p{Lu}][\\p{Ll}'-]+`;
+const personName = `${personWord}(?:[ \\t]+[\\p{Lu}]\\.)?(?:[ \\t]+${personWord}){1,2}`;
 const orgSuffix = `(?:LLC|L\\.L\\.C\\.|Inc\\.?|INC\\.?|Incorporated|Ltd\\.?|LTD\\.?|Limited|Corp\\.?|CORP\\.?|Corporation|GmbH|PLC|LLP)`;
+const softOrgSuffix = `(?:Studios?|Labs?|Agency|Partners|Group|Associates|Consulting|Ventures|Holdings|Solutions|Technologies|Collective|Foundation|Institute|Clinic|Hospital)`;
 const cjkOrgSuffix = `(?:股份有限公司|有限公司|有限責任公司|企業社|工作室|事務所|商行|公司)`;
 const cjkName = `[\\u4e00-\\u9fff]{2,4}`;
 const cjkParty = `[\\u4e00-\\u9fff][\\u4e00-\\u9fffA-Za-z0-9]{1,20}?${cjkOrgSuffix}|${cjkName}(?![\\u4e00-\\u9fff])`;
+// Common Chinese surnames for unlabeled CJK person names (VB-051).
+const cjkSurname = `[陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯曹薛丁卓阮馬董溫唐藍石蔣古紀姚連馮歐程湯黃田康姜汪白鄒尤巫鐘黎涂龔嚴韓袁金童陸夏柳邵]`;
+const cjkStopwords = new Set([
+  '公司', '合約', '契約', '條款', '費用', '金額', '日期', '地址', '電話', '姓名', '甲方', '乙方',
+  '雙方', '本約', '付款', '報價', '發票', '服務', '專案', '交付', '驗收', '保密', '智慧', '財產',
+  '方式', '方案', '方法', '方面', '高於', '高度', '高低', '高效', '黃金', '白金', '金融', '金額',
+  '周圍', '週期', '時間', '日期', '何時', '何處', '林立', '張貼', '陳述', '謝絕', '許久', '許多',
+  '葉片', '莊嚴', '高昂', '彭湃', '胡亂', '沈默', '余額', '餘額', '趙國', '顏色', '方才', '方式',
+  '安定', '安全', '安排', '白紙', '白名單', '石頭', '古人', '紀錄', '連續', '程序', '湯品', '田地',
+  '健康', '康復', '陸地', '夏季', '嚴格', '嚴重', '嚴禁', '金錢', '金流', '童話', '柳樹', '藍圖',
+]);
+// Common two-word capitalized phrases that are NOT person names (VB-051).
+const latinNameStopwords = new Set([
+  'master services', 'services agreement', 'service agreement', 'statement work', 'payment schedule',
+  'payment terms', 'effective date', 'confidential information', 'intellectual property', 'governing law',
+  'united states', 'new york', 'san francisco', 'los angeles', 'hong kong', 'silicon valley',
+  'north america', 'european union', 'terms conditions', 'privacy policy', 'scope work',
+  'work order', 'purchase order', 'change order', 'project scope', 'project timeline',
+  'fixed fee', 'late fee', 'hourly rate', 'total fee', 'total amount', 'contract price',
+  'client representative', 'account owner', 'ordering physician', 'medical record', 'clinical lab',
+  'lab report', 'blood test', 'reference range', 'test results', 'enterprise renewal',
+  'annual subscription', 'billing cycle', 'auto renewal', 'termination clause', 'liability cap',
+  'force majeure', 'non disclosure', 'indemnification clause', 'dispute resolution', 'best regards',
+  'kind regards', 'warm regards', 'thank you', 'dear sir', 'dear madam', 'to whom',
+  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+  'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+]);
 const contextualPatterns: ReadonlyArray<[SemanticRole, RegExp]> = [
-  ['PARTY_CLIENT', new RegExp(`(${capWord}(?:[ \\t]+${capWord}){0,5})[ \\t]*\\([ \\t]*["“](?:Client|Customer|Company|Buyer|Licensee)["”]`, 'g')],
-  ['PARTY_CONTRACTOR', new RegExp(`(${capWord}(?:[ \\t]+${capWord}){0,5})[ \\t]*\\([ \\t]*["“](?:Contractor|Consultant|Vendor|Supplier|Provider|Licensor|Seller)["”]`, 'g')],
-  ['PERSON_NAME', new RegExp(`\\b(?:Client Representative|Representative|represented by|Contractor|Patient|Account Owner|Attention|Attn|Ordering (?:MD|Physician)|[Ss]igned by|[Pp]repared for)[ \\t]*:?[ \\t]+(?:Dr\\.[ \\t]+)?(${personName})`, 'g')],
-  ['PERSON_NAME', new RegExp(`\\bDr\\.[ \\t]+(${personName.replace('{1,2}', '{0,2}')})`, 'g')],
-  ['ORGANIZATION', new RegExp(`\\b([A-Z][A-Za-z&'-]*(?:[ \\t]+[A-Z][A-Za-z&'-]*){0,4}[ \\t]+${orgSuffix})(?![A-Za-z])`, 'g')],
+  ['PARTY_CLIENT', new RegExp(`(${capWord}(?:[ \\t]+${capWord}){0,5})[ \\t]*\\([ \\t]*["“](?:Client|Customer|Company|Buyer|Licensee)["”]`, 'gu')],
+  ['PARTY_CONTRACTOR', new RegExp(`(${capWord}(?:[ \\t]+${capWord}){0,5})[ \\t]*\\([ \\t]*["“](?:Contractor|Consultant|Vendor|Supplier|Provider|Licensor|Seller)["”]`, 'gu')],
+  ['PERSON_NAME', new RegExp(`\\b(?:Client Representative|Representative|represented by|Contractor|Patient|Account Owner|Attention|Attn|Ordering (?:MD|Physician)|[Ss]igned by|[Pp]repared for|From|Sender|Recipient)[ \\t]*:?[ \\t]+(?:Dr\\.[ \\t]+)?(${personName})`, 'gu')],
+  ['PERSON_NAME', new RegExp(`\\bDr\\.[ \\t]+(${personName.replace('{1,2}', '{0,2}')})`, 'gu')],
+  ['ORGANIZATION', new RegExp(`\\b([\\p{Lu}][\\p{L}&'-]*(?:[ \\t]+[\\p{Lu}][\\p{L}&'-]*){0,4}[ \\t]+${orgSuffix})(?![\\p{L}])`, 'gu')],
   // Labeled street addresses: the value must contain a digit and ends at a column separator or line end.
   ['ADDRESS', /\b(?:Address|Addr\.|Residence|Mailing Address)[ \t]*:[ \t]*([^\n|]*?\d[^\n|]*?)(?=[ \t]*(?:\||\n|$))/g],
   // Chinese contracts: 甲方 is usually the client and 乙方 the contractor.
@@ -177,23 +265,49 @@ const contextualPatterns: ReadonlyArray<[SemanticRole, RegExp]> = [
   ['PERSON_NAME', new RegExp(`(?:姓名|聯絡人|联系人|負責人|负责人|代表人|法定代理人|簽約人|签约人|立約人|病患|患者|收件人|承辦人|經辦人)[ \\t]*[:：][ \\t]*(${cjkName})(?![\\u4e00-\\u9fff])`, 'g')],
   ['ORGANIZATION', new RegExp(`([\\u4e00-\\u9fff]{2,12}${cjkOrgSuffix})`, 'g')],
   ['ADDRESS', /[\u4e00-\u9fff]{2}[市縣县](?:[\u4e00-\u9fff]{1,3}[區区鄉乡鎮镇市])?[\u4e00-\u9fff\d]{1,12}?(?:路|街|大道)(?:[一二三四五六七八九十\d]+段)?(?:\d+巷)?(?:\d+弄)?\d+(?:之\d+)?號(?:\d+樓(?:之\d+)?)?/g],
+  // VB-108: Organizations without LLC/Inc via soft suffixes, party labels, or "between X and Y".
+  ['ORGANIZATION', new RegExp(`\\b([\\p{Lu}][\\p{L}&'-]*(?:[ \\t]+[\\p{Lu}][\\p{L}&'-]*){0,3}[ \\t]+${softOrgSuffix})\\b`, 'gu')],
+  ['ORGANIZATION', new RegExp(`\\b(?:Client|Vendor|Agency|Company|Organization|Prepared by)[ \\t]*:[ \\t]*(${capWord}(?:[ \\t]+${capWord}){1,4})(?=[ \\t]*(?:[,|\\n(]|$))`, 'gu')],
+  ['ORGANIZATION', new RegExp(`\\bbetween[ \\t]+(${capWord}(?:[ \\t]+${capWord}){1,3})[ \\t]+and[ \\t]+(${capWord}(?:[ \\t]+${capWord}){1,3})`, 'gu')],
+  // VB-051: Email sign-off names (including accented Unicode names like José García, Zoë Vance).
+  ['PERSON_NAME', new RegExp(`(?:Best regards|Kind regards|Warm regards|Sincerely|Regards|Thanks|Cheers),?[ \\t]*\\n+[ \\t]*(${personName})`, 'gu')],
 ];
 
 /** Context-anchored names, parties and organizations (case-insensitive equivalence is handled by locate). */
 export function scanContextualPii(text: string): RawNanoEntityCandidate[] {
+  const { normalized } = normalizeForDetection(text);
   const candidates: RawNanoEntityCandidate[] = [];
   const seen = new Set<string>();
-  for (const [role, pattern] of contextualPatterns) {
-    for (const match of text.matchAll(pattern)) {
-      const value = (match[1] ?? match[0]).trim();
-      const key = value.toLowerCase();
-      // Already-tokenized text (e.g. "Address: [ADDRESS_1]") is never a fresh finding.
-      // Chinese names are often 2 characters; Latin values need 3+ to avoid noise.
-      const minLength = /[\u4e00-\u9fff]/.test(value) ? 2 : 3;
-      if (value.length < minLength || value.includes('[') || seen.has(key)) continue;
-      seen.add(key);
-      candidates.push({ role, value });
+  const add = (role: SemanticRole, raw: string) => {
+    const value = raw.trim();
+    const key = foldAccentsAndCase(value);
+    const minLength = /[\u4e00-\u9fff]/.test(value) ? 2 : 3;
+    if (value.length < minLength || value.includes('[') || seen.has(key)) return;
+    if (role === 'PERSON_NAME' && (latinNameStopwords.has(key) || cjkStopwords.has(value))) return;
+    for (const existing of seen) {
+      if (existing.includes(key)) return;
     }
+    seen.add(key);
+    candidates.push({ role, value });
+  };
+  for (const [role, pattern] of contextualPatterns) {
+    for (const match of normalized.matchAll(pattern)) {
+      if (match[1] !== undefined) add(role, match[1]);
+      if (match[2] !== undefined) add(role, match[2]);
+      if (match[1] === undefined) add(role, match[0]);
+    }
+  }
+  // VB-051: Unlabeled accented Latin two-word names (e.g. "José García", "Zoë Vance") with diacritics.
+  const accentedNameRe = new RegExp(`\\b(${personWord}[ \\t]+${personWord})\\b`, 'gu');
+  for (const match of normalized.matchAll(accentedNameRe)) {
+    const value = match[1];
+    if (/[^\x00-\x7f]/.test(value)) add('PERSON_NAME', value);
+  }
+  // VB-051: Unlabeled CJK names (common surname + 1-2 CJK chars after punctuation/whitespace/preposition).
+  const unlabeledCjkRe = new RegExp(`(?:^|[\\s，。、；：（）()「」『』,.;:!?請由向給與和同經])(${cjkSurname}[\\u4e00-\\u9fff]{1,2})(?=[\\s，。、；：（）()「」『』,.;:!?]|(?:先生|小姐|女士|醫師|律師|經理|代表|簽署|同意|表示|負責|確認|審核|提交|$))`, 'gm');
+  for (const match of normalized.matchAll(unlabeledCjkRe)) {
+    const value = match[1];
+    if (!cjkStopwords.has(value)) add('PERSON_NAME', value);
   }
   return candidates;
 }
@@ -221,26 +335,65 @@ export function casingsInText(text: string, value: string): string[] {
 interface Span<T> { start: number; end: number; candidate: T }
 
 // Claim longest literal spans first, even when a shorter value starts earlier.
-// Matching the original buffer also avoids interpreting '$' or re-scanning generated aliases.
+// Matching via normalizeForDetection catches zero-width/NFKC obfuscation (VB-053) and accent variants (VB-051)
+// while mapping every span back to exact UTF-16 offsets in the original text.
 function locate<T extends { value: string; role?: SemanticRole }>(text: string, candidates: T[]): Span<T>[] {
+  const { normalized, origStart, origEnd } = normalizeForDetection(text);
   const occupied = new Uint8Array(text.length);
   const spans: Span<T>[] = [];
-  // Lower-casing must preserve offsets; otherwise fall back to exact matching for safety.
-  const lowered = text.toLowerCase();
-  const foldable = lowered.length === text.length;
+  const lowered = normalized.toLowerCase();
+  const foldable = lowered.length === normalized.length;
+  // Build an accent-folded view with 1:1 offset mapping to `normalized` when lengths align.
+  let accentFolded = '';
+  const accentToNormStart: number[] = [];
+  const accentToNormEnd: number[] = [];
+  for (let i = 0; i < normalized.length; i++) {
+    const folded = foldAccentsAndCase(normalized[i]);
+    accentFolded += folded;
+    for (let k = 0; k < folded.length; k++) {
+      accentToNormStart.push(i);
+      accentToNormEnd.push(i + 1);
+    }
+  }
   for (const candidate of [...candidates].sort((a, b) => b.value.length - a.value.length)) {
-    const { value, role } = candidate;
-    if (!value) continue;
-    const fold = foldable && role !== undefined && matchesCaseInsensitively(role, value)
-      && value.toLowerCase().length === value.length;
-    const haystack = fold ? lowered : text;
-    const needle = fold ? value.toLowerCase() : value;
+    const rawVal = candidate.value;
+    if (!rawVal) continue;
+    const normVal = normalizeForDetection(rawVal).normalized;
+    if (!normVal) continue;
+    const { role } = candidate;
+    const isNameLike = role !== undefined && matchesCaseInsensitively(role, normVal);
+    if (isNameLike && accentFolded.length > 0) {
+      const needle = foldAccentsAndCase(normVal);
+      if (needle) {
+        let start = accentFolded.indexOf(needle);
+        while (start >= 0) {
+          const end = start + needle.length;
+          const nStart = accentToNormStart[start];
+          const nEnd = accentToNormEnd[end - 1];
+          const oStart = origStart[nStart];
+          const oEnd = origEnd[nEnd - 1];
+          if (!occupied.subarray(oStart, oEnd).includes(1)) {
+            occupied.fill(1, oStart, oEnd);
+            spans.push({ start: oStart, end: oEnd, candidate });
+            start = accentFolded.indexOf(needle, end);
+          } else {
+            start = accentFolded.indexOf(needle, start + 1);
+          }
+        }
+        continue;
+      }
+    }
+    const fold = foldable && isNameLike && normVal.toLowerCase().length === normVal.length;
+    const haystack = fold ? lowered : normalized;
+    const needle = fold ? normVal.toLowerCase() : normVal;
     let start = haystack.indexOf(needle);
     while (start >= 0) {
       const end = start + needle.length;
-      if (!occupied.subarray(start, end).includes(1)) {
-        occupied.fill(1, start, end);
-        spans.push({ start, end, candidate });
+      const oStart = origStart[start];
+      const oEnd = origEnd[end - 1];
+      if (!occupied.subarray(oStart, oEnd).includes(1)) {
+        occupied.fill(1, oStart, oEnd);
+        spans.push({ start: oStart, end: oEnd, candidate });
         start = haystack.indexOf(needle, end);
       } else {
         start = haystack.indexOf(needle, start + 1);
@@ -310,7 +463,13 @@ export function runLocalAirlock(params: {
     candidates.set(candidate.value, { ...candidate, layer: 'deterministic_regex' });
   }
 
-  const spans = locate(rawText, [...candidates.values()]);
+  // VB-119: Escape literal alias-like strings that collide with existingVault tokens so forged tokens
+  // in a later document cannot be rehydrated into another document's sensitive value.
+  const workingText = existingVault
+    ? rawText.replace(aliasPattern, token => (existingVault.byToken[token] ? `[[LITERAL:${token.slice(1, -1)}]]` : token))
+    : rawText;
+
+  const spans = locate(workingText, [...candidates.values()]);
   const counts = new Map<Candidate, number>();
   for (const { candidate } of spans) counts.set(candidate, (counts.get(candidate) ?? 0) + 1);
   for (const candidate of candidates.values()) {
@@ -319,10 +478,10 @@ export function runLocalAirlock(params: {
   const moneyKinds = new Map<Candidate, Set<'total' | 'part'>>();
   for (const { candidate, start, end } of spans) {
     if (candidate.role !== 'MONEY_AMOUNT') continue;
-    const kind = moneyKindAt(rawText, start, end);
+    const kind = moneyKindAt(workingText, start, end);
     if (kind) moneyKinds.set(candidate, (moneyKinds.get(candidate) ?? new Set()).add(kind));
   }
-  const reserved = new Set(Array.from(findAliases(rawText), match => match[0]));
+  const reserved = new Set(Array.from(findAliases(workingText), match => match[0]));
   const entities: PiiEntity[] = [];
   for (const [candidate, count] of counts) {
     const { value, role, layer, bbox } = candidate;
@@ -344,7 +503,7 @@ export function runLocalAirlock(params: {
     entities.push({ id: `${documentId}:${entry.token}`, documentId, originalValue: value, token: entry.token,
       role: entry.role, layer, enabled: true, ...(bbox && { bbox: { ...bbox } }) });
   }
-  const sanitizedText = substitute(rawText, spans, c => vault.byOriginal[c.value].token);
+  const sanitizedText = substitute(workingText, spans, c => vault.byOriginal[c.value].token);
   const byRegex = entities.filter(e => e.layer === 'deterministic_regex').length;
   return { documentId, sanitizedText, entities, vault, stats: {
     totalDetected: entities.length, byNano: entities.length - byRegex, byRegex,
@@ -366,5 +525,6 @@ export function redactWithVault(text: string, vault: VaultMap): string {
 }
 
 export function rehydrateText(sanitizedText: string, vault: VaultMap): string {
-  return sanitizedText.replace(/\[[^\[\]]+\]/g, token => vault.byToken[token]?.originalValue ?? token);
+  const restored = sanitizedText.replace(/\[[^\[\]]+\]/g, token => vault.byToken[token]?.originalValue ?? token);
+  return restored.replace(escapedLiteralPattern, (_m, inner) => `[${inner}]`);
 }
