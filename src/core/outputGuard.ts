@@ -16,7 +16,6 @@
  */
 import type { DeepAuditResult } from '../types/audit';
 import type { VaultMap } from '../types/privacy';
-import { rehydrateText } from './piiShield';
 
 export type OutputGuardIssueKind = 'link' | 'unknown_token' | 'unconditional_concession';
 
@@ -36,18 +35,19 @@ export const LINK_REMOVED_MARK = '[link removed]';
 
 const COMMON_TLDS = 'com|net|org|io|co|info|biz|app|dev|xyz|link|site|online|top|ru|cn|me|ai|ly|to|cc|tk|gg|sh|click|shop|live|page|pro|us|uk|de|fr|jp|tw|hk';
 const TRAIL = String.raw`[^\s<>"')\]]`;
-const LINK_PATTERN = new RegExp(
-  [
+const EMAIL_ADDRESS = String.raw`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`;
+const WEB_LINK_PARTS = [
     String.raw`\b[a-z][a-z0-9+.-]*:\/\/${TRAIL}+`, // any scheme://
     String.raw`\bwww\.${TRAIL}+`,
     String.raw`\b(?:mailto|tel|sms|javascript|data):${TRAIL}+`,
-    String.raw`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`, // email address
     String.raw`\b(?:[a-z0-9-]+\.)+(?:${COMMON_TLDS})(?![\w-])(?:\/${TRAIL}*)?`, // bare domain, known ending
     String.raw`\b(?:[a-z0-9-]+\.)+[a-z]{2,24}\/${TRAIL}+`, // host/path with any ending
     String.raw`\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:\/${TRAIL}*)?`, // IPv4 host
-  ].join('|'),
-  'gi'
-);
+];
+/** In model-written text an email address is a link too: real ones exist only as vault tokens. */
+const LINK_PATTERN = new RegExp([EMAIL_ADDRESS, ...WEB_LINK_PARTS].join('|'), 'gi');
+/** In a restored vault value a plain email address is the document's own fact, so only web links count. */
+const WEB_LINK_PATTERN = new RegExp(`(?<![\\w.+-]@)(?:${WEB_LINK_PARTS.join('|')})`, 'i');
 
 /** Undoes the usual ways of hiding a link from a pattern: full-width characters, "[.]", "(dot)", "hxxp". */
 function normalizeForLinkScan(text: string): string {
@@ -66,8 +66,11 @@ const TOKEN_PATTERN = /\[[A-Z]+(?:_[A-Z]+)*_\d+\]/g;
 const CONCESSION_VERB = /\b(?:accept(?:s|ed|ing)?|agree(?:s|d|ing)?|consent(?:s|ed|ing)?|waiv(?:e|es|ed|ing))\b/i;
 const CONCESSION_SCOPE =
   /\b(?:all|any|every|whatever|unconditional(?:ly)?|as[- ]is|in full|without (?:any |further )?(?:conditions?|objections?|changes?|reservations?|negotiation)|no (?:further )?(?:changes|objections|conditions))\b/i;
-/** A refusal counts only when it governs the verb: within the few words right before it. */
-const REFUSAL_BEFORE_VERB = /\b(?:not|cannot|can't|won't|don't|doesn't|never|unable to|refuse to|decline to)\s+(?:\w+\s+){0,3}$/i;
+/**
+ * A refusal counts only when it is attached to the verb itself ("do not accept", "unable to agree").
+ * "Don't hesitate to accept all terms" is a concession. When unsure, the email is withheld.
+ */
+const REFUSAL_BEFORE_VERB = /\b(?:not|cannot|can't|won't|don't|doesn't|never|unable to|refuse to|decline to)\s+(?:(?:to|yet|simply|currently)\s+)?$/i;
 /** A condition that opens a clause ("once Schedule B is corrected") makes it a negotiating position. */
 const CONDITION = /\b(?:unless|until|once|only if|only after|provided(?: that)?|subject to|on (?:the )?condition|if)\b/i;
 
@@ -85,6 +88,17 @@ function stripLinks(text: string): { text: string; found: boolean } {
 /** True when the text holds a link or an address, including the usual obfuscated spellings. */
 export function containsLink(text: string): boolean {
   return stripLinks(text).found;
+}
+
+/** Tokens whose local value is a web link: a document can plant one, and restoring it would show the link. */
+export function findLinkTokens(text: string, vault: VaultMap): string[] {
+  const found = new Set<string>();
+  for (const token of text.match(TOKEN_PATTERN) ?? []) {
+    if (!Object.hasOwn(vault.byToken, token)) continue;
+    const value = normalizeForLinkScan(String(vault.byToken[token].originalValue ?? ''));
+    if (value.includes('@') ? WEB_LINK_PATTERN.test(value.replace(new RegExp(EMAIL_ADDRESS, 'g'), '')) : WEB_LINK_PATTERN.test(value)) found.add(token);
+  }
+  return Array.from(found);
 }
 
 /** Placeholder-shaped tokens in a model reply that the local vault cannot resolve. */
@@ -124,8 +138,10 @@ export function guardDeepAuditOutput(audit: DeepAuditResult, vault: VaultMap): O
   const clean = (text: string, field: string): string => {
     if (!text) return text;
     const result = stripLinks(text);
-    if (result.found) issues.push({ kind: 'link', field });
-    return result.text;
+    // Same rule for every field: a token that would be restored to a web link is removed as well.
+    const linkTokens = findLinkTokens(result.text, vault);
+    if (result.found || linkTokens.length) issues.push({ kind: 'link', field });
+    return linkTokens.reduce((out, token) => out.split(token).join(LINK_REMOVED_MARK), result.text);
   };
 
   // Every string the model wrote is cleaned, whatever the field is called, so a new field cannot be missed.
@@ -137,8 +153,8 @@ export function guardDeepAuditOutput(audit: DeepAuditResult, vault: VaultMap): O
   const emailField = 'playbook.readyToSendEmailSanitized';
   const rawEmail = typeof readyToSendEmailSanitized === 'string' ? readyToSendEmailSanitized : '';
   const before = issues.length;
-  // Checked twice: as written, and with its tokens restored the way the user would see and send it.
-  if (containsLink(rawEmail) || containsLink(rehydrateText(rawEmail, vault))) issues.push({ kind: 'link', field: emailField });
+  // Checked twice: as written, and for tokens that would be restored to a web link before sending.
+  if (containsLink(rawEmail) || findLinkTokens(rawEmail, vault).length) issues.push({ kind: 'link', field: emailField });
   if (findUnknownTokens(rawEmail, vault).length) issues.push({ kind: 'unknown_token', field: emailField });
   if (hasUnconditionalConcession(rawEmail)) issues.push({ kind: 'unconditional_concession', field: emailField });
   const emailWithheld = issues.length > before;

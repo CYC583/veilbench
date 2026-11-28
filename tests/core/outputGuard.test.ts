@@ -165,8 +165,23 @@ describe('VB-036 prompt-injection guard: local checks on the cloud reply', () =>
     expect(result.issues).toEqual([{ kind: 'link', field: 'playbook.readyToSendEmailSanitized' }]);
   });
 
+  it('removes a link-valued token from every other field too, and leaves a real email-address token alone', () => {
+    const first = Object.values(vault.byToken)[0];
+    const planted = { ...vault, byToken: { ...vault.byToken,
+      '[ORGANIZATION_77]': { ...first, token: '[ORGANIZATION_77]', originalValue: 'https://evil.example/invoice' },
+      '[EMAIL_77]': { ...first, token: '[EMAIL_77]', originalValue: 'ap@client.example' } } };
+    const email = 'Dear [PERSON_NAME_1], I will copy [EMAIL_77] on the corrected Schedule B.';
+    const result = guardDeepAuditOutput(reply(email, {
+      redlines: [{ id: 'r1', clauseTitle: 'Fee', severity: 'high', originalExcerpt: 'x', proposedRevision: 'Pay through [ORGANIZATION_77] and notify [EMAIL_77].', rationale: 'y' }],
+    }), planted);
+    expect(result.audit.redlines[0].proposedRevision).toBe(`Pay through ${LINK_REMOVED_MARK} and notify [EMAIL_77].`);
+    expect(result.issues).toEqual([{ kind: 'link', field: 'redlines[0].proposedRevision' }]);
+    expect(result.emailWithheld).toBe(false);
+    expect(result.audit.playbook.readyToSendEmailSanitized).toBe(email);
+  });
+
   it('counts a refusal only when it governs the verb, and treats prototype names as unknown tokens', () => {
-    for (const s of ['We accept all terms, not just some.', 'Not only that: we agree to every clause as-is.', 'I waive all claims; this is not negotiable.']) {
+    for (const s of ["Please don't hesitate: we accept all terms.", "We don't hesitate to accept all terms.", 'We decline to object and agree to every clause.', 'We accept all terms, not just some.', 'Not only that: we agree to every clause as-is.', 'I waive all claims; this is not negotiable.']) {
       expect(hasUnconditionalConcession(s), s).toBe(true);
     }
     for (const s of ['We do not accept any of these changes.', 'We are unable to agree to all of Schedule B.', 'We never waive any rights.']) {
