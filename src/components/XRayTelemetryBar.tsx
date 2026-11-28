@@ -134,7 +134,11 @@ export function XRayTelemetryBar({
             </span>
             {latestEvent && (
               <span className="hidden sm:inline">
-                {t(UI.telemetry.last)}: <strong>{latestEvent.actualSource}</strong> ({latestEvent.latencyMs}ms)
+                {t(UI.telemetry.last)}: <strong>{latestEvent.actualSource}</strong> (
+                {latestEvent.actualSource === 'CACHED' || latestEvent.status === 'cached'
+                  ? t(UI.telemetry.replayed)
+                  : `${latestEvent.latencyMs}ms`}
+                )
               </span>
             )}
             <span
@@ -251,7 +255,9 @@ export function XRayTelemetryBar({
                                 className={
                                   evt.actualSource === 'IN_CLOUD'
                                     ? 'font-semibold text-[#B45309]'
-                                    : 'font-semibold text-[#0F766E]'
+                                    : evt.actualSource === 'CACHED'
+                                      ? 'font-semibold text-[#475569]'
+                                      : 'font-semibold text-[#0F766E]'
                                 }
                               >
                                 {evt.actualSource}
@@ -277,7 +283,11 @@ export function XRayTelemetryBar({
                             >
                               {evt.tokens ? evt.tokens.total.toLocaleString() : '—'}
                             </td>
-                            <td className="py-1.5 pr-3">{evt.latencyMs}ms</td>
+                            <td className="py-1.5 pr-3">
+                              {evt.actualSource === 'CACHED' || evt.status === 'cached'
+                                ? t(UI.telemetry.replayed)
+                                : `${evt.latencyMs}ms`}
+                            </td>
                             <td
                               className="py-1.5 pr-3 text-[#5C626E]"
                               title={evt.appCheckStatus === 'offline_bypass' ? 'No network request, so no App Check token is needed.' : undefined}

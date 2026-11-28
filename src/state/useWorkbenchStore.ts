@@ -63,7 +63,7 @@ import {
 } from '../services/sessionStore';
 import { registerAuditedTexts } from '../services/egressLedger';
 import { SAMPLE_PACKS, type SampleDocumentSpec } from '../data/sampleDocuments';
-import { SAMPLE_GOLDEN_AUDITS } from '../data/sampleGoldenAudits';
+import { SAMPLE_GOLDEN_AUDITS, type GoldenAuditRecord } from '../data/sampleGoldenAudits';
 import {
   burnImageForEntities,
   combineDocumentsText,
@@ -230,7 +230,30 @@ export function useWorkbenchStore() {
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
 
-  const { telemetry, pushTelemetry, logCacheUse } = useTelemetryLog();
+  const { telemetry, pushTelemetry } = useTelemetryLog();
+
+  /** Records a CACHED telemetry entry whenever a recorded demo result is replayed. */
+  const logCacheUse = useCallback(
+    (parts: AuditPart[], golden: GoldenAuditRecord) => {
+      pushTelemetry({
+        id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        task: 'cross_doc_contradiction',
+        requestedMode: 'prefer_in_cloud',
+        actualSource: 'CACHED',
+        latencyMs: 0,
+        inputChars: 0,
+        piiInterceptedCount: 0,
+        status: 'cached',
+        errorKind: 'live_call_failed',
+        cloudModelUsed: parts.includes('analysis') ? golden.analysisModel : golden.playbookModel,
+        appCheckStatus: 'offline_bypass',
+        note: `Recorded demo result replayed for ${parts.join(' + ')} (recorded ${golden.recordedAt.slice(0, 10)}); live cloud unavailable.`,
+      });
+      logHybridAnalyticsEvent('cache_fallback_used', { parts: parts.join('+') });
+    },
+    [pushTelemetry]
+  );
 
   /** Routes classified cloud failures to the inline retry card + Inference Log; other errors to the banner. */
   const reportStageError = useCallback(
@@ -723,7 +746,10 @@ export function useWorkbenchStore() {
         const golden = activeSamplePackId ? SAMPLE_GOLDEN_AUDITS[activeSamplePackId] : undefined;
         if (golden) {
           const parts: AuditPart[] = retryOnly ? [retryOnly] : ['analysis', 'playbook'];
-          const fallback = fillFromGolden(retryOnly ? deepAudit : null, golden, parts);
+          const fallback: DeepAuditResult = {
+            ...fillFromGolden(retryOnly ? deepAudit : null, golden, parts),
+            ...(parts.length === 2 ? { inferenceSource: 'CACHED' as const } : {}),
+          };
           setDeepAudit(fallback);
           logCacheUse(parts, golden);
           return fallback;
@@ -786,7 +812,10 @@ export function useWorkbenchStore() {
         // Every model failed: show the recorded real result for this built-in sample, clearly badged,
         // while the retry card below keeps the live path one click away.
         const parts: AuditPart[] = retryOnly ? [retryOnly] : ['analysis', 'playbook'];
-        fallback = fillFromGolden(retryOnly ? deepAudit : null, golden, parts);
+        fallback = {
+          ...fillFromGolden(retryOnly ? deepAudit : null, golden, parts),
+          ...(parts.length === 2 ? { inferenceSource: 'CACHED' as const } : {}),
+        };
         setDeepAudit(fallback);
         logCacheUse(parts, golden);
       }
@@ -1143,7 +1172,10 @@ export function useWorkbenchStore() {
     const golden = activeSamplePackId ? SAMPLE_GOLDEN_AUDITS[activeSamplePackId] : undefined;
     if (!golden) return;
     const parts: AuditPart[] = ['analysis', 'playbook'];
-    const fallback = fillFromGolden(null, golden, parts);
+    const fallback: DeepAuditResult = {
+      ...fillFromGolden(null, golden, parts),
+      inferenceSource: 'CACHED',
+    };
     setDeepAudit(fallback);
     logCacheUse(parts, golden);
     setCloudFailure(null);

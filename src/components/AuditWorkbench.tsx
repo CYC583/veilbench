@@ -196,15 +196,18 @@ function CachedBadge({
 
 function SourceBadge({ source }: { source: ActualInferenceSource }) {
   const isLocal = source === 'ON_DEVICE' || source === 'LOCAL_DETERMINISTIC';
+  const isCached = source === 'CACHED';
   return (
     <span
       className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-medium uppercase ${
         isLocal
           ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
-          : 'border-[#B45309]/30 bg-[#FFFBEB] text-[#B45309]'
+          : isCached
+            ? 'border-[#475569]/30 bg-[#F1F5F9] text-[#475569]'
+            : 'border-[#B45309]/30 bg-[#FFFBEB] text-[#B45309]'
       }`}
     >
-      {isLocal ? <Cpu className="h-3 w-3" /> : <Cloud className="h-3 w-3" />}
+      {isLocal ? <Cpu className="h-3 w-3" /> : isCached ? null : <Cloud className="h-3 w-3" />}
       <span>{source}</span>
     </span>
   );

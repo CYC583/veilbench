@@ -35,6 +35,7 @@ export const decision = {
   risksFlagged: (n: number) => ({ en: `Risks flagged so far (${n})`, zh: `初判發現的風險（${n}）` }),
   timerFirstVerdict: { en: 'First verdict', zh: '初判（先回來的答案）' },
   timerRunning: { en: 'running', zh: '執行中' },
+  replayed: { en: 'replayed', zh: '重播快取' },
   timerCloud: { en: 'Cloud deep audit (tokens only)', zh: '雲端深度稽核（只送代號）' },
   emailTitle: { en: 'Email to send (from you)', zh: '準備寄出的信（以你的身分）' },
   copied: { en: 'Copied', zh: '已複製' },

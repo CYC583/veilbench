@@ -9,7 +9,7 @@ export type HybridInferenceMode =
   | 'prefer_in_cloud'
   | 'only_in_cloud';
 
-export type ActualInferenceSource = 'ON_DEVICE' | 'IN_CLOUD' | 'LOCAL_DETERMINISTIC';
+export type ActualInferenceSource = 'ON_DEVICE' | 'IN_CLOUD' | 'LOCAL_DETERMINISTIC' | 'CACHED';
 
 /** Single user-facing provenance badge for results shown in the UI. */
 export type ResultOriginBadge = 'cloud' | 'on_device' | 'local_rules' | 'cached_sample';

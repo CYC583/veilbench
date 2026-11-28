@@ -15,6 +15,7 @@ export const telemetry = {
   statusError: { en: 'ERROR', zh: '錯誤' },
   statusBlocked: { en: 'BLOCKED', zh: '已阻擋' },
   statusCached: { en: 'CACHED', zh: '快取' },
+  replayed: { en: 'replayed', zh: '重播快取' },
   title: { en: 'Hybrid AI X-Ray Telemetry', zh: 'Hybrid AI X-Ray 遙測透視' },
   localSaved: { en: 'Local/Saved', zh: '本機／節省' },
   cloud: { en: 'Cloud', zh: '雲端' },
