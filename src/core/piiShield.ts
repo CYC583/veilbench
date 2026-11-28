@@ -73,6 +73,17 @@ function parseCandidateList(fragment: string): RawNanoEntityCandidate[] {
   }
 }
 
+const currencyCode = String.raw`(?:USD|TWD|NTD|EUR|GBP|JPY|CNY|RMB)`;
+// 48,000 / 48.000,00 / 1.5 — thousands groups in either style, then at most two decimals.
+const moneyNumber = String.raw`\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?(?!\d)`;
+const moneyScale = String.raw`(?:[kmb]\b|[ \t]+(?:thousand|million|billion)\b)`;
+const standaloneNumber = String.raw`(?<![\w.,$€£¥])(?:\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)`;
+const currencyWord = String.raw`(?:US[ \t]+)?(?:dollars?|euros?|pounds?(?![ \t]+(?:of|per|weight)\b))`;
+const numberWord = String.raw`(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)`;
+const monthName = String.raw`(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)`;
+const dayOfMonth = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
+const prefixedMoney = String.raw`(?:NT\$|US\$|[$€£¥]|\b${currencyCode})[ \t]*${moneyNumber}${moneyScale}?`;
+
 // Capture group 1, when present, isolates the sensitive value from its context label.
 const patterns: ReadonlyArray<[SemanticRole, RegExp]> = [
   ['EMAIL', /[A-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,63}\b/gi],
@@ -83,7 +94,7 @@ const patterns: ReadonlyArray<[SemanticRole, RegExp]> = [
   ['BANK_ACCOUNT', /\b(?:acct|account|routing)(?:\s+(?:number|no\.?))?[ \t]*[:#]?[ \t]*(\d(?:[ -]?\d){7,17})\b/gi],
   ['BANK_ACCOUNT', /(?<!\d)\b\d{4}(?:[ -]?\d{4}){3}\b(?!\d)/g],
   // Horizontal whitespace only: a trailing "USD" must never swallow the next line's list number.
-  ['MONEY_AMOUNT', /(?:NT\$|US\$|[$€£¥]|\b(?:USD|TWD|EUR|GBP))[ \t]*\d+(?:,\d{3})*(?:\.\d+)?/gi],
+  ['MONEY_AMOUNT', new RegExp(prefixedMoney, 'gi')],
   ['OTHER_PII', /(?<![\w.])(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}(?!\w|\.\d)/g],
   ['SENSITIVE_DATE', /\b(?:DOB|(?:date of )?birth(?:\s*date)?)\s*[:=]?\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})\b/gi],
   // Calendar dates are HIPAA Safe Harbor identifiers; T-6 relational hints keep their ordering for the cloud.
@@ -96,7 +107,45 @@ const patterns: ReadonlyArray<[SemanticRole, RegExp]> = [
   ['MONEY_AMOUNT', /(?:新[臺台]幣|台幣|人民幣|美金)[ \t]*\d[\d,]*(?:\.\d+)?(?:[ \t]*萬)?(?:[ \t]*元)?|(?<![\d,.])\d[\d,]*(?:\.\d+)?[ \t]*萬?元/g],
   ['SENSITIVE_DATE', /(?:民國[ \t]*)?\d{2,4}[ \t]*年[ \t]*\d{1,2}[ \t]*月[ \t]*\d{1,2}[ \t]*日/g],
   ['ID_NUMBER', /(?:統一編號|統編)[ \t]*[:：]?[ \t]*(\d{8})(?!\d)/g],
+  // New formats are appended, never inserted: earlier patterns keep their match order and token numbers.
+  // Amount in words, with the figure in brackets when present: one value, one token.
+  ['MONEY_AMOUNT', new RegExp(String.raw`\b${numberWord}(?:[ \t-]+(?:and[ \t]+)?${numberWord})*[ \t]+${currencyWord}\b(?:[ \t]*\([ \t]*${prefixedMoney}[ \t]*\))?`, 'gi')],
+  // Trailing currency: 48,000 USD, 48k USD, 48000 dollars, 2 million euros.
+  ['MONEY_AMOUNT', new RegExp(String.raw`${standaloneNumber}(?:[ \t]?[km])?[ \t]?${currencyCode}\b|${standaloneNumber}(?:[ \t]+(?:thousand|million|billion))?[ \t]+${currencyWord}\b`, 'gi')],
+  // No currency at all ("the fee is 48k"): only next to a money word, so "4K monitor" and "401k" stay readable.
+  // Case matters here: "k"/"K" and a capital "M" only, so "paid 30m ago" (minutes) is left alone.
+  ['MONEY_AMOUNT', /\b(?:[Ff]ees?|[Pp]rice|[Bb]udget|[Ss]alary|[Rr]ate|[Cc]osts?|[Tt]otal|[Aa]mount|[Dd]eposit|[Rr]etainer|[Pp]ayment|[Pp]aid|[Pp]ay|[Ww]orth|[Cc]harged?|[Ii]nvoiced?|[Qq]uoted?)\b[^.\n\d]{0,24}?(?<![\w.,$€£¥])(\d{1,3}(?:\.\d{1,2})?[kKM])\b/g],
+  ['SENSITIVE_DATE', new RegExp(String.raw`\b${dayOfMonth}(?:st|nd|rd|th)?[ \t]+(?:of[ \t]+)?${monthName}\.?,?[ \t]+\d{4}\b`, 'g')],
+  ['SENSITIVE_DATE', new RegExp(String.raw`\b${monthName}\.?[ \t]+${dayOfMonth}(?:st|nd|rd|th)?,?[ \t]+\d{4}\b`, 'g')],
+  // Numeric dates: 11/18/2026, 18.11.2026, 18-11-2026, 2026/11/18. The year must be 19xx or 20xx.
+  ['SENSITIVE_DATE', new RegExp(String.raw`(?<![\w/.-])(?:${dayOfMonth}/${dayOfMonth}/|${dayOfMonth}\.${dayOfMonth}\.|${dayOfMonth}-${dayOfMonth}-)(?:19|20)\d{2}(?![\w/-]|\.\d)`, 'g')],
+  ['SENSITIVE_DATE', new RegExp(String.raw`(?<![\w/.-])(?:19|20)\d{2}/(?:0?[1-9]|1[0-2])/${dayOfMonth}(?![\w/-]|\.\d)`, 'g')],
+  // A nine-digit number is an SSN only next to its label; a bare one could be an order number.
+  ['ID_NUMBER', /\b(?:SSN|Social Security(?:[ \t]+(?:Number|No\.?|#))?)[ \t]*[:#]?[ \t]*(\d{3}[ -]?\d{2}[ -]?\d{4})\b/gi],
+  // Addresses with no street-type word: a unit followed by number and street name, and PO boxes.
+  ['ADDRESS', /\b(?:Unit|Apt\.?|Apartment|Suite|Ste\.?|Flat|Room|Rm\.?)[ \t]*#?[ \t]*[A-Za-z0-9-]{1,6},[ \t]*\d{1,6}[ \t]+[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,3}/g],
+  ['ADDRESS', /\b[Pp]\.?[ \t]?[Oo]\.?[ \t]*[Bb]ox[ \t]+\d{1,7}\b/g],
 ];
+
+const partAfter = /^[ \t]*(?:deposit|retainer|upfront|up-front|advance|per[ -]|\/|each\b|an?[ \t]+(?:hour|day|week|month|year)\b)/i;
+const moneyContext = /(deposit|retainer|advance|upfront|up-front|down[- ]payment|instal?lments?|milestone|balance|remaining|penalt(?:y|ies)|late fee|interest|per[ -](?:hour|day|week|month|year)|hourly|daily|monthly|capped|\bcap\b|liabilit|訂金|定金|頭期款|尾款|違約金|每月|時薪)|(total|fixed fee|engagement fee|contract (?:price|value|sum|amount)|purchase price|總價|總金額|總計|合計|總額)/gi;
+
+/**
+ * What an amount is, read from the words around it on the device: the whole price ("total") or a piece
+ * of it such as a deposit, a rate or a penalty ("part"). The decision card uses this so that a deposit
+ * against a total is never treated as a disagreement between two documents.
+ */
+function moneyKindAt(text: string, start: number, end: number): 'total' | 'part' | undefined {
+  const lineEnd = text.indexOf('\n', end);
+  if (partAfter.test(text.slice(end, Math.min(end + 24, lineEnd < 0 ? text.length : lineEnd)))) return 'part';
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  let before = text.slice(Math.max(lineStart, start - 70), start);
+  const sentence = Math.max(before.lastIndexOf('. '), before.lastIndexOf('; '), before.lastIndexOf('。'));
+  if (sentence >= 0) before = before.slice(sentence + 1);
+  let kind: 'total' | 'part' | undefined;
+  for (const match of before.matchAll(moneyContext)) kind = match[1] ? 'part' : 'total';
+  return kind;
+}
 
 export function scanDeterministicPii(text: string): RawNanoEntityCandidate[] {
   const candidates: RawNanoEntityCandidate[] = [];
@@ -267,6 +316,12 @@ export function runLocalAirlock(params: {
   for (const candidate of candidates.values()) {
     if (candidate.bbox && !counts.has(candidate)) counts.set(candidate, 1);
   }
+  const moneyKinds = new Map<Candidate, Set<'total' | 'part'>>();
+  for (const { candidate, start, end } of spans) {
+    if (candidate.role !== 'MONEY_AMOUNT') continue;
+    const kind = moneyKindAt(rawText, start, end);
+    if (kind) moneyKinds.set(candidate, (moneyKinds.get(candidate) ?? new Set()).add(kind));
+  }
   const reserved = new Set(Array.from(findAliases(rawText), match => match[0]));
   const entities: PiiEntity[] = [];
   for (const [candidate, count] of counts) {
@@ -281,6 +336,11 @@ export function runLocalAirlock(params: {
       vault.byOriginal[value] = vault.byToken[token] = entry;
     }
     entry.occurrences += count;
+    // One clear reading sets the label; an amount used both ways gets none.
+    const kinds = new Set(moneyKinds.get(candidate));
+    if (entry.moneyKind) kinds.add(entry.moneyKind);
+    if (kinds.size === 1) entry.moneyKind = [...kinds][0];
+    else if (kinds.size > 1) delete entry.moneyKind;
     entities.push({ id: `${documentId}:${entry.token}`, documentId, originalValue: value, token: entry.token,
       role: entry.role, layer, enabled: true, ...(bbox && { bbox: { ...bbox } }) });
   }
