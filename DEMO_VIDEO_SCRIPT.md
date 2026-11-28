@@ -16,7 +16,7 @@
 | :-- | :-- | :-- |
 | 0:00–0:04 | Decision card already on screen: **Don't sign yet — fix first · $6,000 (12.5%) · 1 clause to fix** | This is what you see before you sign: a $6,000 gap between your client's contract and their quote. |
 | 0:04–0:10 | Cut back to the home screen; press **Run the 30-second demo**. Contract and quote scan load; the two timers start. | Two documents in, one decision out, in seconds. |
-| 0:10–0:17 | Payload Inspector: only `[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3]` and "5–15%"; route shows ON_DEVICE / IN_CLOUD. | The cloud only sees how the numbers relate. It never sees a name, and never sees a number. |
+| 0:10–0:17 | Payload Inspector: names, amounts and dates are tokens, with `[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3]` and the "5–15%" band; contract terms such as 50% and Net-90 stay readable. Route shows ON_DEVICE / IN_CLOUD. | The cloud only sees how the amounts relate. It never sees a name or a dollar amount. |
 | 0:17–0:24 | Decision card upgrades to the final audit; the email written from the contractor. | Your device computes the exact gap and drafts the email you'll send. |
 | 0:24–0:30 | **Verify what left this device** → download → terminal `shasum -a 256` → same digest. | And you don't have to trust us. Every byte that left is hashed. Check it yourself. |
 

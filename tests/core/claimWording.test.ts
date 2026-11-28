@@ -16,6 +16,12 @@ describe('public claim wording', () => {
     expect(hero.lede.zh).toContain('姓名、金額和日期留在這台裝置上');
     expect(hero.lede.zh).not.toContain('姓名和數字');
   });
-});
 
-export { read };
+  it('VB-020: the video script does not claim that the cloud never sees a number', () => {
+    const script = read('DEMO_VIDEO_SCRIPT.md');
+    expect(script).not.toMatch(/never sees a number/i);
+    expect(script).toContain('It never sees a name or a dollar amount.');
+    // The on-screen note says which numbers do stay readable, so the voiceover and the screen agree.
+    expect(script).toMatch(/contract terms such as 50% and Net-90 stay readable/);
+  });
+});
