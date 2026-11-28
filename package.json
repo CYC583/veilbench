@@ -14,7 +14,8 @@
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "verify": "npm run typecheck && npm test && npm run build",
-    "check:live": "bash scripts/check-live-bundle.sh"
+    "check:live": "bash scripts/check-live-bundle.sh",
+    "pack:extension": "bash scripts/pack-extension.sh"
   },
   "dependencies": {
     "firebase": "12.19.0",

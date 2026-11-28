@@ -1,4 +1,16 @@
-const destination = 'https://veilbench-hybrid-ai.web.app/';
+const defaultDestination = 'https://veilbench-hybrid-ai.web.app/';
+async function getDestination() {
+  try {
+    const { targetOrigin } = await chrome.storage.sync.get({ targetOrigin: defaultDestination });
+    if (typeof targetOrigin === 'string' && /^(?:https:\/\/|http:\/\/(?:localhost|127\.0\.0\.1))/.test(targetOrigin)) {
+      return targetOrigin.endsWith('/') ? targetOrigin : `${targetOrigin}/`;
+    }
+  } catch {
+    // Fall back to production origin.
+  }
+  return defaultDestination;
+}
+const destination = defaultDestination;
 const menuId = 'check-with-veilbench';
 const maxLength = 200_000;
 const ttl = 2 * 60_000;
