@@ -27,10 +27,10 @@ const tone: Record<StepState, string> = {
 };
 
 function SourceTag({ source }: { source: ActualInferenceSource }) {
-  const local = source !== 'IN_CLOUD';
+  const local = source === 'ON_DEVICE' || source === 'LOCAL_DETERMINISTIC';
   return (
     <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase">
-      {local ? <Cpu className="h-3 w-3" /> : <Cloud className="h-3 w-3" />}
+      {source === 'CACHED' ? null : local ? <Cpu className="h-3 w-3" /> : <Cloud className="h-3 w-3" />}
       {source}
     </span>
   );

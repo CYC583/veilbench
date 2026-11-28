@@ -26,6 +26,8 @@ interface XRayTelemetryBarProps {
   vault: VaultMap;
   remoteConfig: RemoteHybridConfig;
   appCheckStatus: AppCheckUiStatus;
+  hasLiveCloudFailure?: boolean;
+  onRetryAppCheck?: () => Promise<unknown>;
   lastFirestorePayload: SanitizedFirestoreSession | null;
   firestoreSync?: FirestoreSyncState | null;
   onRefetchRemoteConfig?: () => Promise<unknown>;
@@ -60,6 +62,8 @@ export function XRayTelemetryBar({
   vault,
   remoteConfig,
   appCheckStatus,
+  hasLiveCloudFailure = false,
+  onRetryAppCheck,
   lastFirestorePayload,
   firestoreSync = null,
   onRefetchRemoteConfig,
@@ -70,6 +74,7 @@ export function XRayTelemetryBar({
   // Raw vault values are masked by default (shoulder-surfing / screen-share safety); reveal is local-only.
   const [revealVault, setRevealVault] = useState(false);
   const [rcRefreshing, setRcRefreshing] = useState(false);
+  const [acRetrying, setAcRetrying] = useState(false);
   const rcParams = activeTab === 'remote_config' ? describeRemoteConfig() : [];
   const t = translator(locale);
 
@@ -98,11 +103,12 @@ export function XRayTelemetryBar({
   return (
     <footer className="sticky bottom-0 z-30 border-t border-[#E2E5EA] bg-[#F1F3F5]/95 backdrop-blur-sm">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
-        {/* Collapsed Summary Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+        {/* Collapsed Summary Strip — compact single row on mobile unless expanded */}
+        <div className="flex flex-wrap items-center justify-between gap-2 py-2">
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
             className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#141518] hover:text-[#0F766E]"
           >
             <Activity className="h-4 w-4 text-[#0F766E]" />
@@ -117,37 +123,59 @@ export function XRayTelemetryBar({
           </button>
 
           {/* Real Runtime Metrics Only (Zero Fabricated Numbers) */}
-          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[#5C626E]">
-            <span className="inline-flex items-center gap-1 text-[#0F766E]">
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-[#5C626E] sm:gap-3">
+            <span className={`${expanded ? 'inline-flex' : 'hidden sm:inline-flex'} items-center gap-1 text-[#0F766E]`}>
               <Cpu className="h-3.5 w-3.5" />
               <span>{t(UI.telemetry.localSaved)}: {localCalls}</span>
             </span>
-            <span className="inline-flex items-center gap-1 text-[#B45309]">
+            <span className={`${expanded ? 'inline-flex' : 'hidden sm:inline-flex'} items-center gap-1 text-[#B45309]`}>
               <Cloud className="h-3.5 w-3.5" />
               <span>{t(UI.telemetry.cloud)}: {cloudCalls}</span>
             </span>
             <span
-              className="inline-flex items-center gap-1 text-[#5C626E]"
+              className={`${expanded ? 'inline-flex' : 'hidden sm:inline-flex'} items-center gap-1 text-[#5C626E]`}
               title={t(UI.telemetry.cloudTokensHint)}
             >
               <span>{t(UI.telemetry.cloudTokens)}: {cloudTokens.toLocaleString()}</span>
             </span>
             {latestEvent && (
               <span className="hidden sm:inline">
-                {t(UI.telemetry.last)}: <strong>{latestEvent.actualSource}</strong> ({latestEvent.latencyMs}ms)
+                {t(UI.telemetry.last)}: <strong>{latestEvent.actualSource}</strong> (
+                {latestEvent.actualSource === 'CACHED' || latestEvent.status === 'cached'
+                  ? t(UI.telemetry.replayed)
+                  : `${latestEvent.latencyMs}ms`}
+                )
               </span>
             )}
             <span
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] ${
+              data-testid="xray-appcheck-status"
+              className={`inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-[10px] ${
                 appCheckStatus === 'verified'
                   ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
-                  : appCheckStatus === 'failed'
-                    ? 'border-[#BE123C]/30 bg-[#FFF1F2] text-[#BE123C]'
+                  : appCheckStatus === 'failed' && hasLiveCloudFailure
+                    ? 'border-[#B45309]/40 bg-[#FFFBEB] text-[#B45309]'
                     : 'border-[#E2E5EA] bg-[#FFFFFF] text-[#5C626E]'
               }`}
             >
               <ShieldCheck className="h-3 w-3" />
               <span>{appCheckLabel}</span>
+              {appCheckStatus === 'failed' && onRetryAppCheck && (
+                <button
+                  type="button"
+                  disabled={acRetrying}
+                  onClick={async () => {
+                    setAcRetrying(true);
+                    try {
+                      await onRetryAppCheck();
+                    } finally {
+                      setAcRetrying(false);
+                    }
+                  }}
+                  className="underline decoration-dotted underline-offset-2 hover:text-[#0F766E] disabled:opacity-50"
+                >
+                  {acRetrying ? t(UI.telemetry.appCheckRetrying) : t(UI.telemetry.appCheckRetry)}
+                </button>
+              )}
             </span>
             <span className="hidden items-center gap-1 md:inline-flex">
               <Sliders className="h-3 w-3" />
@@ -251,7 +279,9 @@ export function XRayTelemetryBar({
                                 className={
                                   evt.actualSource === 'IN_CLOUD'
                                     ? 'font-semibold text-[#B45309]'
-                                    : 'font-semibold text-[#0F766E]'
+                                    : evt.actualSource === 'CACHED'
+                                      ? 'font-semibold text-[#475569]'
+                                      : 'font-semibold text-[#0F766E]'
                                 }
                               >
                                 {evt.actualSource}
@@ -277,7 +307,11 @@ export function XRayTelemetryBar({
                             >
                               {evt.tokens ? evt.tokens.total.toLocaleString() : '—'}
                             </td>
-                            <td className="py-1.5 pr-3">{evt.latencyMs}ms</td>
+                            <td className="py-1.5 pr-3">
+                              {evt.actualSource === 'CACHED' || evt.status === 'cached'
+                                ? t(UI.telemetry.replayed)
+                                : `${evt.latencyMs}ms`}
+                            </td>
                             <td
                               className="py-1.5 pr-3 text-[#5C626E]"
                               title={evt.appCheckStatus === 'offline_bypass' ? 'No network request, so no App Check token is needed.' : undefined}

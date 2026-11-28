@@ -9,7 +9,10 @@ export type HybridInferenceMode =
   | 'prefer_in_cloud'
   | 'only_in_cloud';
 
-export type ActualInferenceSource = 'ON_DEVICE' | 'IN_CLOUD' | 'LOCAL_DETERMINISTIC';
+export type ActualInferenceSource = 'ON_DEVICE' | 'IN_CLOUD' | 'LOCAL_DETERMINISTIC' | 'CACHED';
+
+/** Single user-facing provenance badge for results shown in the UI. */
+export type ResultOriginBadge = 'cloud' | 'on_device' | 'local_rules' | 'cached_sample';
 
 export type NanoAvailabilityStatus =
   | 'available'
@@ -33,6 +36,8 @@ export interface RemoteHybridConfig {
   cloudModelName: string;
   /** Remote Config `cloud_fallback_model_name`: used after the primary model keeps failing. */
   cloudFallbackModelName?: string;
+  /** Remote Config `cloud_deep_model_name`: higher-tier model used only when Cloud Deep is selected. */
+  cloudDeepModelName?: string;
   /** Remote Config `cloud_model_fallbacks` (JSON array), tried in order after the primary model. */
   cloudModelFallbacks?: string[];
   strictPiiBlockEnabled: boolean;
@@ -53,6 +58,8 @@ export interface RouterContext {
   isPayloadSanitized: boolean;
   /** Document categories in the workspace, matched against remoteConfig.routingPolicy. */
   categories?: string[];
+  /** Current Firebase App Check status; 'failed' degrades routing to Local Only without cloud calls. */
+  appCheckStatus?: 'pending' | 'verified' | 'debug' | 'failed' | 'unconfigured';
 }
 
 export interface RouterDecision {

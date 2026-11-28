@@ -5,9 +5,9 @@ import { getFirebaseServices } from './firebase';
 export const DEFAULT_REMOTE_HYBRID_CONFIG: RemoteHybridConfig = {
   maxOnDeviceChars: 7500,
   cloudModelName: 'gemini-3.5-flash-lite',
-  // Failover must not depend on the Remote Config fetch succeeding (observed: a session without the
-  // fetched value hit a 500 on the primary and had no model to fail over to).
-  cloudFallbackModelName: 'gemini-3.6-flash',
+  // Failover uses a separate high-quota lite bucket; higher-tier flash is reserved for Cloud Deep.
+  cloudFallbackModelName: 'gemini-3.1-flash-lite',
+  cloudDeepModelName: 'gemini-3.6-flash',
   strictPiiBlockEnabled: true,
   configSource: 'default',
 };
@@ -41,6 +41,7 @@ function parseRoutingPolicy(raw: string): RemoteHybridConfig['routingPolicy'] {
 export const REMOTE_CONFIG_KEYS = [
   'cloud_model_name',
   'cloud_fallback_model_name',
+  'cloud_deep_model_name',
   'cloud_model_fallbacks',
   'max_on_device_chars',
   'strict_pii_block_enabled',
@@ -76,6 +77,7 @@ export async function loadRemoteHybridConfig(): Promise<RemoteHybridConfig> {
     const cloudModelName = getString(remoteConfig, 'cloud_model_name') || 'gemini-3.5-flash-lite';
     const strictPiiBlockEnabled = getBoolean(remoteConfig, 'strict_pii_block_enabled');
     const cloudFallbackModelName = getString(remoteConfig, 'cloud_fallback_model_name').trim() || undefined;
+    const cloudDeepModelName = getString(remoteConfig, 'cloud_deep_model_name').trim() || undefined;
     const cloudModelFallbacks = parseModelList(getString(remoteConfig, 'cloud_model_fallbacks'));
     const routingPolicy = parseRoutingPolicy(getString(remoteConfig, 'routing_policy'));
 
@@ -83,6 +85,7 @@ export async function loadRemoteHybridConfig(): Promise<RemoteHybridConfig> {
       maxOnDeviceChars,
       cloudModelName,
       cloudFallbackModelName,
+      cloudDeepModelName,
       cloudModelFallbacks,
       routingPolicy,
       strictPiiBlockEnabled,

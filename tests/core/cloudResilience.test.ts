@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CloudInferenceError, classifyAiError, cloudModelChain, describeCloudFailure, runWithCloudResilience,
 } from '../../src/core';
+import { DEFAULT_REMOTE_HYBRID_CONFIG } from '../../src/config/remoteConfig';
 
 const httpError = (status: number) => Object.assign(
   new Error(`AI: Error fetching from https://example.invalid/v1beta/projects/demo-project/models/m:generateContent: [${status} ] high demand (AI/fetch-error)`),
@@ -22,6 +23,20 @@ describe('classifyAiError', () => {
   it('fails over (without same-model retry) on an unreadable structured answer', () => {
     expect(classifyAiError(new Error('Cloud Gemini returned an unreadable Stage 2 triage answer.')))
       .toMatchObject({ kind: 'invalid_output', retrySameModel: false, tryNextModel: true });
+  });
+  it('classifies Firebase App Check SDK and throttle errors as app_check without retrying', () => {
+    const cases = [
+      Object.assign(
+        new Error('AppCheck: Requests throttled due to previous 403 error. Attempts allowed again after 23h59m59s. (appCheck/throttled).'),
+        { code: 'appCheck/throttled' },
+      ),
+      new Error('AppCheck: Fetch server returned an HTTP error status. HTTP status: 403. (appCheck/fetch-status-error).'),
+      Object.assign(new Error('ReCAPTCHA error'), { code: 'appCheck/recaptcha-error' }),
+      new Error('Requests throttled. Attempts allowed again after 12h.'),
+    ];
+    for (const err of cases) {
+      expect(classifyAiError(err)).toMatchObject({ kind: 'app_check', retrySameModel: false, tryNextModel: false });
+    }
   });
   it('prefers structured customErrorData status and detects timeouts / network loss', () => {
     expect(classifyAiError(Object.assign(new Error('x'), { customErrorData: { status: 503 } }))).toMatchObject({ kind: 'overloaded' });
@@ -60,6 +75,10 @@ describe('runWithCloudResilience', () => {
     expect(err.kind).toBe('app_check');
     expect(run).toHaveBeenCalledTimes(1);
     expect(err.message).not.toMatch(/https?:|projects\/|demo-project/);
+    expect(err.message).toBe(
+      'Cloud verification is temporarily unavailable. Local-only results are shown. Try again later or use a different browser profile.',
+    );
+    expect(err.message).not.toMatch(/reload/i);
   });
 
   it('gives up after exhausting every model and reports a friendly summary', async () => {
@@ -84,6 +103,15 @@ describe('runWithCloudResilience', () => {
     expect(cloudModelChain('m1', ' m1 ')).toEqual(['m1']);
     expect(cloudModelChain('m1', '')).toEqual(['m1']);
     expect(cloudModelChain('m1', ['m2', 'm1', ' m3 ', 'm2'])).toEqual(['m1', 'm2', 'm3']);
+  });
+
+  it('uses high-quota lite models in the default chain and reserves 3.6-flash for Cloud Deep (VB-010)', () => {
+    const defaultChain = cloudModelChain(
+      DEFAULT_REMOTE_HYBRID_CONFIG.cloudModelName,
+      DEFAULT_REMOTE_HYBRID_CONFIG.cloudFallbackModelName ?? '',
+    );
+    expect(defaultChain).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+    expect(DEFAULT_REMOTE_HYBRID_CONFIG.cloudDeepModelName).toBe('gemini-3.6-flash');
   });
 });
 

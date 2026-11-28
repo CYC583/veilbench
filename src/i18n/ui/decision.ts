@@ -13,6 +13,14 @@ export const decision = {
   basisDeepRunning: { en: 'First verdict · deep audit running', zh: '裝置端初判 · 雲端深度稽核進行中' },
   firstVerdict: { en: 'First verdict', zh: '初判' },
   cachedDemo: { en: 'Cached demo result', zh: '預錄示範結果' },
+  originCloud: { en: 'Cloud', zh: '雲端' },
+  originOnDevice: { en: 'On-device', zh: '裝置端' },
+  originLocalRules: { en: 'Local rules', zh: '本機規則' },
+  originCachedSample: { en: 'Cached sample', zh: '快取範例' },
+  cloudUnavailableLocal: {
+    en: 'Cloud unavailable — showing on-device & cached results',
+    zh: '雲端暫時不可用 — 顯示裝置端與快取結果',
+  },
   workingOnVerdict: { en: 'Working on the first verdict…', zh: '正在產生初判…' },
   moneyDisagree: { en: 'Money your documents disagree on', zh: '合約與報價對不上的金額' },
   gapExplain: (a: string, op: string, b: string, bucket: string) => ({
@@ -27,6 +35,7 @@ export const decision = {
   risksFlagged: (n: number) => ({ en: `Risks flagged so far (${n})`, zh: `初判發現的風險（${n}）` }),
   timerFirstVerdict: { en: 'First verdict', zh: '初判（先回來的答案）' },
   timerRunning: { en: 'running', zh: '執行中' },
+  replayed: { en: 'replayed', zh: '重播快取' },
   timerCloud: { en: 'Cloud deep audit (tokens only)', zh: '雲端深度稽核（只送代號）' },
   emailTitle: { en: 'Email to send (from you)', zh: '準備寄出的信（以你的身分）' },
   copied: { en: 'Copied', zh: '已複製' },

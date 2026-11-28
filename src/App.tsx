@@ -283,7 +283,7 @@ export function App() {
             gatePassed={state.preFlight ? state.preFlight.passed : null}
             deepSource={state.deepAudit?.inferenceSource ?? null}
             deepRunning={state.deepRunning}
-            deepFailed={state.cloudFailure?.action === 'deep_audit'}
+            deepFailed={state.cloudFailure?.action === 'deep_audit' && (!state.deepAudit || Boolean(state.deepAudit.incompleteParts?.length))}
           />
         )}
 
@@ -296,6 +296,7 @@ export function App() {
             triageRunning={state.triageRunning}
             deepRunning={state.deepRunning}
             isBusy={isBusy}
+            appCheckStatus={state.appCheckStatus}
             locale={state.locale}
             rehydrateLocal={actions.rehydrateLocal}
             onRunDecision={() => void actions.executeParallelHybrid()}
@@ -344,6 +345,7 @@ export function App() {
           hasDocuments={state.documents.length > 0}
           onRetryCloud={actions.retryCloudAction}
           onDismissCloudFailure={actions.dismissCloudFailure}
+          onUseCachedSample={state.hasCachedSample && !state.deepAudit ? actions.applyCachedSample : undefined}
           triageRunning={state.triageRunning}
           deepRunning={state.deepRunning}
         />
@@ -381,6 +383,8 @@ export function App() {
         vault={state.vault}
         remoteConfig={state.remoteConfig}
         appCheckStatus={state.appCheckStatus}
+        hasLiveCloudFailure={Boolean(state.cloudFailure)}
+        onRetryAppCheck={actions.retryAppCheck}
         lastFirestorePayload={state.lastFirestorePayload}
         firestoreSync={state.firestoreSync}
         onRefetchRemoteConfig={actions.refetchRemoteConfig}

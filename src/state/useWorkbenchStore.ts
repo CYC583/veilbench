@@ -36,6 +36,7 @@ import {
   buildDecisionCard,
   describeOutputGuard,
   guardDeepAuditOutput,
+  type CloudFailureKind,
   type DecisionCard,
 } from '../core';
 import {
@@ -63,7 +64,7 @@ import {
 } from '../services/sessionStore';
 import { registerAuditedTexts } from '../services/egressLedger';
 import { SAMPLE_PACKS, type SampleDocumentSpec } from '../data/sampleDocuments';
-import { SAMPLE_GOLDEN_AUDITS } from '../data/sampleGoldenAudits';
+import { SAMPLE_GOLDEN_AUDITS, type GoldenAuditRecord } from '../data/sampleGoldenAudits';
 import {
   burnImageForEntities,
   combineDocumentsText,
@@ -143,6 +144,8 @@ export interface WorkbenchState {
   deepRunning: boolean;
   /** The user cancelled the last request (shown as a neutral note, not an error). */
   cancelledNotice: boolean;
+  /** True when the active unmodified built-in sample has a recorded demo result available. */
+  hasCachedSample: boolean;
 }
 
 export interface ParallelRunState {
@@ -159,6 +162,7 @@ export type CloudAction = 'triage' | 'deep_audit' | 'chat';
 /** A recoverable cloud failure rendered inline in the Audit Workbench with a Retry action. */
 export interface CloudFailureState {
   action: CloudAction;
+  kind?: CloudFailureKind;
   message: string;
   attempts: number;
   at: string;
@@ -228,16 +232,41 @@ export function useWorkbenchStore() {
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
 
-  const { telemetry, pushTelemetry, logCacheUse } = useTelemetryLog();
+  const { telemetry, pushTelemetry } = useTelemetryLog();
+
+  /** Records a CACHED telemetry entry whenever a recorded demo result is replayed. */
+  const logCacheUse = useCallback(
+    (parts: AuditPart[], golden: GoldenAuditRecord) => {
+      pushTelemetry({
+        id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        task: 'cross_doc_contradiction',
+        requestedMode: 'prefer_in_cloud',
+        actualSource: 'CACHED',
+        latencyMs: 0,
+        inputChars: 0,
+        piiInterceptedCount: 0,
+        status: 'cached',
+        errorKind: 'live_call_failed',
+        cloudModelUsed: parts.includes('analysis') ? golden.analysisModel : golden.playbookModel,
+        appCheckStatus: 'offline_bypass',
+        note: `Recorded demo result replayed for ${parts.join(' + ')} (recorded ${golden.recordedAt.slice(0, 10)}); live cloud unavailable.`,
+      });
+      logHybridAnalyticsEvent('cache_fallback_used', { parts: parts.join('+') });
+    },
+    [pushTelemetry]
+  );
 
   /** Routes classified cloud failures to the inline retry card + Inference Log; other errors to the banner. */
   const reportStageError = useCallback(
     (err: unknown, action: CloudAction, fallback: string, pendingQuestion?: string) => {
       if (err instanceof CloudStageError) {
+        if (err.failure.kind === 'app_check') setAppCheckStatus('failed');
         pushTelemetry(err.telemetry);
         err.relatedTelemetry.forEach(pushTelemetry);
         setCloudFailure({
           action,
+          kind: err.failure.kind,
           message: err.message,
           attempts: err.failure.attempts.length,
           at: new Date().toISOString(),
@@ -625,13 +654,13 @@ export function useWorkbenchStore() {
     const decision = routeSanitizedTask({
       task: 'rapid_triage',
       docs: documents,
-      routing: { isOnline, nanoStatus, userPreference, remoteConfig },
+      routing: { isOnline, nanoStatus, userPreference, remoteConfig, appCheckStatus },
       isPayloadSanitized: Boolean(preFlight?.passed),
     });
     setLastRouterDecision(decision);
 
     if (!decision.allowedToProceed) {
-      setErrorBanner(decision.blockedReason ?? decision.reason);
+      if (appCheckStatus !== 'failed') setErrorBanner(decision.blockedReason ?? decision.reason);
       return null;
     }
 
@@ -649,6 +678,7 @@ export function useWorkbenchStore() {
         sanitizedText: sanitizedCombined,
         mode: decision.recommendedMode,
         remoteConfig,
+        preferDeepModel: userPreference === 'cloud_deep',
         onRetryNotice: inParallel ? undefined : setStageMessage,
       });
       if (signal.aborted) return null; // superseded or cancelled: never show a stale answer
@@ -679,6 +709,7 @@ export function useWorkbenchStore() {
     pushTelemetry,
     reportStageError,
     remoteConfig,
+    appCheckStatus,
     userPreference,
   ]);
 
@@ -707,12 +738,27 @@ export function useWorkbenchStore() {
     const decision = routeSanitizedTask({
       task: deepAuditTask(documents),
       docs: documents,
-      routing: { isOnline, nanoStatus, userPreference, remoteConfig },
+      routing: { isOnline, nanoStatus, userPreference, remoteConfig, appCheckStatus },
       isPayloadSanitized: assertion.passed,
     });
     setLastRouterDecision(decision);
 
     if (!decision.allowedToProceed) {
+      if (appCheckStatus === 'failed') {
+        setIsInspectorOpen(false);
+        const golden = activeSamplePackId ? SAMPLE_GOLDEN_AUDITS[activeSamplePackId] : undefined;
+        if (golden) {
+          const parts: AuditPart[] = retryOnly ? [retryOnly] : ['analysis', 'playbook'];
+          const fallback: DeepAuditResult = {
+            ...fillFromGolden(retryOnly ? deepAudit : null, golden, parts),
+            ...(parts.length === 2 ? { inferenceSource: 'CACHED' as const } : {}),
+          };
+          setDeepAudit(fallback);
+          logCacheUse(parts, golden);
+          return fallback;
+        }
+        return null;
+      }
       setErrorBanner(decision.blockedReason ?? decision.reason);
       return null;
     }
@@ -736,6 +782,7 @@ export function useWorkbenchStore() {
         templateProof: { vault, disabledTokens, proof },
         mode: decision.recommendedMode,
         remoteConfig,
+        preferDeepModel: userPreference === 'cloud_deep',
         onRetryNotice: inParallel ? undefined : setStageMessage,
         onlyParts: retryOnly && deepAudit ? [retryOnly] : undefined,
       });
@@ -777,7 +824,10 @@ export function useWorkbenchStore() {
         // Every model failed: show the recorded real result for this built-in sample, clearly badged,
         // while the retry card below keeps the live path one click away.
         const parts: AuditPart[] = retryOnly ? [retryOnly] : ['analysis', 'playbook'];
-        fallback = fillFromGolden(retryOnly ? deepAudit : null, golden, parts);
+        fallback = {
+          ...fillFromGolden(retryOnly ? deepAudit : null, golden, parts),
+          ...(parts.length === 2 ? { inferenceSource: 'CACHED' as const } : {}),
+        };
         setDeepAudit(fallback);
         logCacheUse(parts, golden);
       }
@@ -804,6 +854,8 @@ export function useWorkbenchStore() {
     reportStageError,
     recomputeSecurityProof,
     remoteConfig,
+    appCheckStatus,
+    logCacheUse,
     triage,
     userPreference,
     vault,
@@ -883,6 +935,7 @@ export function useWorkbenchStore() {
         nanoStatus,
         userPreference,
         remoteConfig,
+        appCheckStatus,
         isPayloadSanitized: true,
       });
       setLastRouterDecision(decision);
@@ -915,6 +968,7 @@ export function useWorkbenchStore() {
           sanitizedUserQuestion: sanitizedQuestion,
           mode: decision.recommendedMode,
           remoteConfig,
+          preferDeepModel: userPreference === 'cloud_deep',
           onRetryNotice: setStageMessage,
         });
 
@@ -1127,6 +1181,27 @@ export function useWorkbenchStore() {
   const deepRunning = stage === 'running_deep_audit'
     || (stage === 'running_parallel' && parallelRun?.deepMs === null);
 
+  const applyCachedSample = useCallback(() => {
+    const golden = activeSamplePackId ? SAMPLE_GOLDEN_AUDITS[activeSamplePackId] : undefined;
+    if (!golden) return;
+    const parts: AuditPart[] = ['analysis', 'playbook'];
+    const fallback: DeepAuditResult = {
+      ...fillFromGolden(null, golden, parts),
+      inferenceSource: 'CACHED',
+    };
+    setDeepAudit(fallback);
+    logCacheUse(parts, golden);
+    setCloudFailure(null);
+  }, [activeSamplePackId, logCacheUse]);
+
+  const retryAppCheck = useCallback(async () => {
+    const status = await verifyAppCheckToken();
+    setAppCheckStatus(status);
+    return status;
+  }, []);
+
+  const hasCachedSample = Boolean(activeSamplePackId && SAMPLE_GOLDEN_AUDITS[activeSamplePackId]);
+
   return {
     state: {
       sessionId,
@@ -1163,6 +1238,7 @@ export function useWorkbenchStore() {
       triageRunning,
       deepRunning,
       cancelledNotice,
+      hasCachedSample,
     } satisfies WorkbenchState,
     combinedSanitizedPayload,
     actions: {
@@ -1172,6 +1248,8 @@ export function useWorkbenchStore() {
       setIsHistoryOpen,
       dismissError: () => setErrorBanner(null),
       retryCloudAction,
+      retryAppCheck,
+      applyCachedSample,
       refetchRemoteConfig,
       dismissCloudFailure: () => setCloudFailure(null),
       loadSamplePack,

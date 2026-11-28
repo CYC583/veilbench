@@ -96,6 +96,7 @@ export function TopCommandBar({
               <button
                 key={opt.id}
                 type="button"
+                title={opt.id === 'cloud_deep' ? t(UI.commandBar.cloudDeepHint) : undefined}
                 onClick={() => onChangePreference(opt.id)}
                 className={`min-h-[34px] rounded px-2.5 py-1 text-[12px] font-medium transition-all active:translate-y-px ${
                   active
@@ -169,6 +170,11 @@ export function TopCommandBar({
           )}
         </div>
       </div>
+      {userPreference === 'cloud_deep' && (
+        <div className="border-t border-[#E2E5EA] bg-[#FFFBEB] px-4 py-1.5 text-center text-[11.5px] text-[#92400E] sm:px-6">
+          {t(UI.commandBar.cloudDeepHint)}
+        </div>
+      )}
     </header>
   );
 }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Check, Cloud, Copy, Cpu, Mail, ShieldCheck, Sparkles } from 'lucide-react';
+import { Check, Cloud, Copy, Cpu, Database, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import type { DecisionCard as DecisionCardModel } from '../core/decisionCard';
 import { pctBucket } from '../core/relationalHints';
 import { UI, translator } from '../i18n/ui';
+import type { AppCheckUiStatus } from '../config/firebase';
+import type { ResultOriginBadge } from '../types/hybrid';
 import type { DeepAuditResult, SupportedLocale, TriageResult } from '../types/audit';
 import type { ParallelRunState } from '../state/useWorkbenchStore';
 
@@ -14,6 +16,7 @@ export interface DecisionCardProps {
   triageRunning: boolean;
   deepRunning: boolean;
   isBusy: boolean;
+  appCheckStatus?: AppCheckUiStatus;
   locale: SupportedLocale;
   rehydrateLocal: (sanitized: string) => string;
   onRunDecision: () => void;
@@ -69,6 +72,7 @@ function TimerRow(props: {
   startedAt: number | null;
   source: string | null;
   waitingLabel: string;
+  replayedLabel: string;
 }) {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
@@ -76,21 +80,26 @@ function TimerRow(props: {
     const id = window.setInterval(() => setNow(performance.now()), 100);
     return () => window.clearInterval(id);
   }, [props.running]);
-  const value = props.ms !== null
-    ? seconds(props.ms)
-    : props.running && props.startedAt !== null ? seconds(Math.max(0, now - props.startedAt)) : '—';
+  const isCached = props.source === 'CACHED';
+  const value = isCached
+    ? props.replayedLabel
+    : props.ms !== null
+      ? seconds(props.ms)
+      : props.running && props.startedAt !== null ? seconds(Math.max(0, now - props.startedAt)) : '—';
   return (
     <div className="flex items-center justify-between gap-3 py-1.5">
       <span className="inline-flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#141518]">
-        {(props.source ? props.source !== 'IN_CLOUD' : props.icon === 'device')
-          ? <Cpu className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
-          : <Cloud className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />}
+        {isCached
+          ? <Database className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+          : (props.source ? props.source !== 'IN_CLOUD' : props.icon === 'device')
+            ? <Cpu className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+            : <Cloud className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />}
         <span className="truncate">{props.label}</span>
       </span>
       <span className="shrink-0 font-mono text-[12px] tabular-nums text-[#141518]">
         {value}
         <span className="ml-2 text-[10.5px] uppercase text-[#5C626E]">
-          {props.ms !== null ? props.source ?? '' : props.running ? props.waitingLabel : ''}
+          {props.ms !== null || isCached ? props.source ?? '' : props.running ? props.waitingLabel : ''}
         </span>
       </span>
     </div>
@@ -142,6 +151,23 @@ export function DecisionCard(props: DecisionCardProps) {
   const isCached = Boolean(deepAudit?.cachedParts?.length);
   const gap = card?.gap ?? null;
 
+  const originBadge: ResultOriginBadge | null = isCached
+    ? 'cached_sample'
+    : deepAudit?.inferenceSource === 'IN_CLOUD' || props.triage?.inferenceSource === 'IN_CLOUD'
+      ? 'cloud'
+      : deepAudit?.inferenceSource === 'ON_DEVICE' || props.triage?.inferenceSource === 'ON_DEVICE'
+        ? 'on_device'
+        : card
+          ? 'local_rules'
+          : null;
+
+  const originMeta: Record<ResultOriginBadge, { msg: typeof UI.decision.originCloud; tone: string }> = {
+    cloud: { msg: UI.decision.originCloud, tone: 'border-[#1D4ED8]/30 bg-[#EFF6FF] text-[#1D4ED8]' },
+    on_device: { msg: UI.decision.originOnDevice, tone: 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]' },
+    local_rules: { msg: UI.decision.originLocalRules, tone: 'border-[#475569]/30 bg-[#F1F5F9] text-[#475569]' },
+    cached_sample: { msg: UI.decision.originCachedSample, tone: 'border-[#B45309]/40 bg-[#FFFBEB] text-[#92400E]' },
+  };
+
   const copyEmail = async () => {
     if (!email) return;
     try {
@@ -163,19 +189,33 @@ export function DecisionCard(props: DecisionCardProps) {
         <span className="font-mono text-[11px] uppercase tracking-wide text-[#5C626E]">
           {t(UI.decision.beforeYouSign)}
         </span>
-        <span className="font-mono text-[10.5px] uppercase text-[#5C626E]">
-          {card?.basis === 'deep_audit'
-            ? t(UI.decision.basisFinal)
-            : props.deepRunning
-              ? t(UI.decision.basisDeepRunning)
-              : t(UI.decision.firstVerdict)}
-          {isCached && (
-            <span className="ml-2 rounded-sm border border-[#B45309]/40 bg-[#FFFBEB] px-1.5 py-0.5 text-[#92400E]">
-              {t(UI.decision.cachedDemo)}
+        <span className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase text-[#5C626E]">
+          <span>
+            {card?.basis === 'deep_audit'
+              ? t(UI.decision.basisFinal)
+              : props.deepRunning
+                ? t(UI.decision.basisDeepRunning)
+                : t(UI.decision.firstVerdict)}
+          </span>
+          {originBadge && (
+            <span
+              data-testid="decision-origin-badge"
+              className={`rounded-sm border px-1.5 py-0.5 font-semibold ${originMeta[originBadge].tone}`}
+            >
+              {t(originMeta[originBadge].msg)}
             </span>
           )}
         </span>
       </div>
+
+      {props.appCheckStatus === 'failed' && (
+        <div
+          data-testid="cloud-degraded-notice"
+          className="border-b border-[#E2E5EA] bg-[#F8F9FA] px-4 py-2 text-[12px] text-[#475569]"
+        >
+          {t(UI.decision.cloudUnavailableLocal)}
+        </div>
+      )}
 
       <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
@@ -247,6 +287,7 @@ export function DecisionCard(props: DecisionCardProps) {
                 startedAt={parallelRun.startedAt}
                 source={parallelRun.triageSource}
                 waitingLabel={t(UI.decision.timerRunning)}
+                replayedLabel={t(UI.decision.replayed)}
               />
               <TimerRow
                 icon="cloud"
@@ -256,6 +297,7 @@ export function DecisionCard(props: DecisionCardProps) {
                 startedAt={parallelRun.startedAt}
                 source={parallelRun.deepSource}
                 waitingLabel={t(UI.decision.timerRunning)}
+                replayedLabel={t(UI.decision.replayed)}
               />
             </div>
           )}

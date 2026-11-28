@@ -34,6 +34,10 @@ export interface CloudAttempt {
 
 export function classifyAiError(err: unknown): ClassifiedCloudError {
   const message = err instanceof Error ? err.message : String(err ?? '');
+  const code = typeof (err as { code?: unknown } | null)?.code === 'string'
+    ? (err as { code: string }).code
+    : '';
+  const combined = code ? `${code} ${message}` : message;
   const custom = (err as { customErrorData?: { status?: unknown } } | null)?.customErrorData;
   const statusMatch = message.match(/\[(\d{3})\b/);
   const status = typeof custom?.status === 'number' ? custom.status : statusMatch ? Number(statusMatch[1]) : undefined;
@@ -42,13 +46,18 @@ export function classifyAiError(err: unknown): ClassifiedCloudError {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return { kind: 'network', status, retrySameModel: false, tryNextModel: false };
   }
+  if (/AppCheck:|appCheck\//i.test(combined)) {
+    return { kind: 'app_check', status, retrySameModel: false, tryNextModel: false };
+  }
   // Exhausted quota will not recover within a backoff window, but each model has its own quota bucket.
   if (status === 429 && /quota|billing/i.test(message)) {
     return { kind: 'quota', status, retrySameModel: false, tryNextModel: true };
   }
   if (status === 429) return { kind: 'rate_limited', status, ...transient };
   if (status !== undefined && [500, 502, 503, 504].includes(status)) return { kind: 'overloaded', status, ...transient };
-  if (status === 401 || status === 403) return { kind: 'app_check', status, retrySameModel: false, tryNextModel: false };
+  if (status === 401 || status === 403 || /throttled|Attempts allowed again/i.test(combined)) {
+    return { kind: 'app_check', status, retrySameModel: false, tryNextModel: false };
+  }
   if (status === 404) return { kind: 'model_unavailable', status, retrySameModel: false, tryNextModel: true };
   // Truncated / unparseable structured output: another model may answer properly.
   if (/unreadable|malformed JSON/i.test(message)) {
@@ -90,7 +99,7 @@ export function describeCloudFailure(kind: CloudFailureKind, attempts: CloudAtte
     case 'model_unavailable':
       return `The configured cloud model is unavailable (${tried}). Retry, or switch to Local Only mode.`;
     case 'app_check':
-      return 'Firebase App Check rejected the cloud request. Reload the page to refresh the attestation token, then retry.';
+      return 'Cloud verification is temporarily unavailable. Local-only results are shown. Try again later or use a different browser profile.';
     case 'network':
       return 'The network dropped before Cloud Gemini responded. Reconnect and retry — local redaction keeps working offline.';
     default:
