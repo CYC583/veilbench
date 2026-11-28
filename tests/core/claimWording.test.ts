@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hero } from '../../src/i18n/ui/hero';
+import { inspector } from '../../src/i18n/ui/inspector';
+import { runLocalAirlock } from '../../src/core';
 
 /**
  * Public claims must be literally true. Contract terms such as "50%" and "Net-90" are sent to the cloud
@@ -23,5 +25,23 @@ describe('public claim wording', () => {
     expect(script).toContain('It never sees a name or a dollar amount.');
     // The on-screen note says which numbers do stay readable, so the voiceover and the screen agree.
     expect(script).toMatch(/contract terms such as 50% and Net-90 stay readable/);
+  });
+
+  it('VB-014: the Payload Inspector legend separates protected categories from structural terms', () => {
+    for (const word of ['People', 'organizations', 'addresses', 'IDs', 'money amounts', 'dates', 'account numbers']) {
+      expect(inspector.legendProtectedBody.en).toContain(word);
+    }
+    for (const word of ['人名', '組織', '地址', '證號', '金額', '日期', '帳號']) {
+      expect(inspector.legendProtectedBody.zh).toContain(word);
+    }
+    expect(inspector.legendStructuralLabel.en).toMatch(/kept readable on purpose/);
+    // The legend matches what the airlock does: amounts and dates become tokens, terms stay readable.
+    const { sanitizedText } = runLocalAirlock({
+      documentId: 'legend',
+      rawText: 'Fee of $48,000 due November 18, 2026: 50% deposit, balance Net-90, non-compete for 36 months.',
+    });
+    expect(sanitizedText).not.toContain('$48,000');
+    expect(sanitizedText).not.toContain('November 18, 2026');
+    for (const term of ['50%', 'Net-90', '36 months']) expect(sanitizedText).toContain(term);
   });
 });
