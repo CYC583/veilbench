@@ -283,7 +283,7 @@ export function App() {
             gatePassed={state.preFlight ? state.preFlight.passed : null}
             deepSource={state.deepAudit?.inferenceSource ?? null}
             deepRunning={state.deepRunning}
-            deepFailed={state.cloudFailure?.action === 'deep_audit'}
+            deepFailed={state.cloudFailure?.action === 'deep_audit' && (!state.deepAudit || Boolean(state.deepAudit.incompleteParts?.length))}
           />
         )}
 

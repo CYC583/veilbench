@@ -25,6 +25,11 @@ export const workbench = {
   },
   retryStep: (step: Msg) => ({ en: `Retry ${step.en}`, zh: `重試 ${step.zh}` }),
   useCachedSample: { en: 'Use cached sample result', zh: '改用範例的快取結果' },
+  fallbackCachedNote: {
+    en: 'Live triage unavailable — showing cached sample',
+    zh: '即時篩檢暫時不可用 — 目前顯示快取範例結果',
+  },
+  retryLive: { en: 'Retry live', zh: '重試即時連線' },
   dismiss: { en: 'Dismiss', zh: '關閉' },
   severityHigh: { en: 'high', zh: '高' },
   severityMedium: { en: 'medium', zh: '中' },

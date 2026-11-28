@@ -392,14 +392,41 @@ export function AuditWorkbench({
         {/* Left 7 cols: Rapid Triage, Cross-Doc Contradictions, Interactive Redline Diff */}
         <div className="space-y-4 lg:col-span-7">
           {cloudFailure && stage === 'idle' && (
-            <CloudFailureCard
-              failure={{ ...cloudFailure, message: localizeRuntimeMessage(cloudFailure.message, locale) }}
-              locale={locale}
-              isBusy={stage !== 'idle'}
-              onRetry={onRetryCloud}
-              onDismiss={onDismissCloudFailure}
-              onUseCachedSample={onUseCachedSample}
-            />
+            Boolean(deepAudit?.cachedParts?.length) &&
+            !deepAudit?.incompleteParts?.length &&
+            cloudFailure.action !== 'chat' ? (
+              <div
+                data-testid="fallback-cached-note"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E2E5EA] bg-[#F8F9FA] px-3.5 py-2 text-[12.5px] text-[#5C626E]"
+              >
+                <span>{t(UI.workbench.fallbackCachedNote)}</span>
+                <div className="flex items-center gap-3 font-mono text-[11px]">
+                  <button
+                    type="button"
+                    onClick={onRetryCloud}
+                    className="underline decoration-dotted underline-offset-2 hover:text-[#0F766E]"
+                  >
+                    {t(UI.workbench.retryLive)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onDismissCloudFailure}
+                    className="hover:text-[#141518]"
+                  >
+                    {t(UI.workbench.dismiss)}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <CloudFailureCard
+                failure={{ ...cloudFailure, message: localizeRuntimeMessage(cloudFailure.message, locale) }}
+                locale={locale}
+                isBusy={stage !== 'idle'}
+                onRetry={onRetryCloud}
+                onDismiss={onDismissCloudFailure}
+                onUseCachedSample={onUseCachedSample}
+              />
+            )
           )}
 
           {showIdle && (
