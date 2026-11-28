@@ -41,7 +41,8 @@ export function decideHybridRoute(ctx: RouterContext): RouterDecision {
   }
 
   if (ctx.task !== 'rapid_triage' && ctx.task !== 'translate_ui_content') {
-    if (ctx.remoteConfig.strictPiiBlockEnabled && !ctx.isPayloadSanitized) return blocked(unsanitized);
+    // VB-034: privacy gate cannot be disabled remotely; unsanitized payloads are always blocked.
+    if (!ctx.isPayloadSanitized) return blocked(unsanitized);
     if (localOnly) return blocked(strictLocal);
     if (appCheckFailed) return blocked(appCheckDegraded);
     if (!ctx.isOnline) return nano ? onDevice : blocked(offline);

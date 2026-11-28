@@ -3,10 +3,12 @@ import { getAI, GoogleAIBackend, type AI } from 'firebase/ai';
 import {
   getToken,
   initializeAppCheck,
+  onTokenChanged,
   ReCaptchaEnterpriseProvider,
   ReCaptchaV3Provider,
   type AppCheck,
 } from 'firebase/app-check';
+import { REMOTE_CONFIG_DEFAULTS } from './defaults';
 import {
   getAuth,
   signInAnonymously,
@@ -104,16 +106,33 @@ export function getFirebaseServices(): FirebaseRuntimeServices {
     }
 
     if (recaptchaSiteKey && !recaptchaSiteKey.startsWith('your_')) {
-      const provider =
-        appCheckProviderKind === 'enterprise'
-          ? new ReCaptchaEnterpriseProvider(recaptchaSiteKey)
-          : new ReCaptchaV3Provider(recaptchaSiteKey);
+      try {
+        const provider =
+          appCheckProviderKind === 'enterprise'
+            ? new ReCaptchaEnterpriseProvider(recaptchaSiteKey)
+            : new ReCaptchaV3Provider(recaptchaSiteKey);
 
-      appCheck = initializeAppCheck(app, {
-        provider,
-        isTokenAutoRefreshEnabled: true,
-      });
-      appCheckStatus = debugTokenFlag && debugTokenFlag !== 'false' ? 'debug' : 'pending';
+        appCheck = initializeAppCheck(app, {
+          provider,
+          isTokenAutoRefreshEnabled: true,
+        });
+        appCheckStatus = debugTokenFlag && debugTokenFlag !== 'false' ? 'debug' : 'pending';
+        // VB-029: Observe App Check token lifecycle without throwing on throttle/errors.
+        onTokenChanged(
+          appCheck,
+          (result) => {
+            if (cachedServices && result.token) {
+              cachedServices.appCheckStatus = debugTokenFlag && debugTokenFlag !== 'false' ? 'debug' : 'verified';
+            }
+          },
+          () => {
+            if (cachedServices) cachedServices.appCheckStatus = 'failed';
+          },
+        );
+      } catch {
+        appCheck = null;
+        appCheckStatus = 'failed';
+      }
     }
   }
 
@@ -141,13 +160,7 @@ export function getFirebaseServices(): FirebaseRuntimeServices {
   try {
     remoteConfig = getRemoteConfig(app);
     remoteConfig.settings.minimumFetchIntervalMillis = 60_000;
-    remoteConfig.defaultConfig = {
-      max_on_device_chars: 7500,
-      cloud_model_name: 'gemini-3.5-flash-lite',
-      cloud_fallback_model_name: 'gemini-3.1-flash-lite',
-      cloud_deep_model_name: 'gemini-3.6-flash',
-      strict_pii_block_enabled: true,
-    };
+    remoteConfig.defaultConfig = { ...REMOTE_CONFIG_DEFAULTS };
   } catch {
     remoteConfig = null;
   }
@@ -165,9 +178,13 @@ export function getFirebaseServices(): FirebaseRuntimeServices {
       });
   }
 
-  // 7. Firebase Analytics (Strictly Zero-PII architectural routing telemetry)
-  let analyticsReady = false;
-  if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
+  // 7. Firebase Analytics (VB-112: opt-in only, default OFF so zero GA/GTM requests leave without consent)
+  const analyticsReady = false;
+  const analyticsOptIn =
+    typeof window !== 'undefined' &&
+    typeof localStorage !== 'undefined' &&
+    localStorage.getItem('veilbench.analyticsOptIn') === 'true';
+  if (analyticsOptIn && firebaseConfig.measurementId) {
     void import('firebase/analytics')
       .then(async (mod) => {
         analyticsApi = mod;
@@ -179,7 +196,6 @@ export function getFirebaseServices(): FirebaseRuntimeServices {
       .catch(() => {
         cachedAnalytics = null;
       });
-    analyticsReady = true;
   }
 
   cachedServices = {

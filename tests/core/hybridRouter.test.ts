@@ -55,9 +55,9 @@ describe.each(['deep_redline_audit', 'cross_doc_contradiction', 'negotiation_cha
       targetEngine: 'on_device', requiresChunking: true, estimatedCloudCallsSaved: 1 });
     expect(route({ task, isOnline: false, nanoStatus: 'downloading' })).toMatchObject({ allowedToProceed: false, blockedReason: offline });
   });
-  it('honors the remote airlock flag for cloud-bound tasks', () => {
+  it('VB-034: blocks unsanitized cloud-bound tasks even if remoteConfig.strictPiiBlockEnabled is false', () => {
     expect(route({ task, isPayloadSanitized: false, remoteConfig: { ...base.remoteConfig, strictPiiBlockEnabled: false } }))
-      .toMatchObject({ allowedToProceed: true, targetEngine: 'in_cloud' });
+      .toMatchObject({ allowedToProceed: false });
   });
 });
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Info, Terminal } from 'lucide-react';
+import { ChevronDown, ChevronUp, ShieldCheck, Terminal } from 'lucide-react';
 import type { NanoAvailabilityStatus } from '../types/hybrid';
 import type { SupportedLocale } from '../types/audit';
 import { NANO_STATUS_ZH } from '../i18n/zhTW';
@@ -19,7 +19,7 @@ export function NanoSetupBanner({
   const [expanded, setExpanded] = useState(false);
   const t = translator(locale);
 
-  if (nanoStatus === 'available' && isFirebaseConfigured) {
+  if (nanoStatus === 'checking' || (nanoStatus === 'available' && isFirebaseConfigured)) {
     return null;
   }
 
@@ -28,7 +28,7 @@ export function NanoSetupBanner({
       <div className="mx-auto max-w-[1440px] px-4 py-2.5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
           <div className="flex items-center gap-2 text-[#141518]">
-            <Info className="h-4 w-4 shrink-0 text-[#B45309]" />
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[#0F766E]" />
             <span>
               {nanoStatus !== 'available' ? (
                 <>

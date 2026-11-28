@@ -1,16 +1,34 @@
 import { fetchAndActivate, getBoolean, getNumber, getString, getValue } from 'firebase/remote-config';
 import type { RemoteHybridConfig } from '../types/hybrid';
+import {
+  DEFAULT_CLOUD_DEEP_MODEL,
+  DEFAULT_CLOUD_FALLBACK_MODEL,
+  DEFAULT_CLOUD_MODEL,
+  DEFAULT_MAX_ON_DEVICE_CHARS,
+  DEFAULT_TEMPLATE_VERSION,
+  MAX_ON_DEVICE_CHARS_LIMIT,
+  MIN_ON_DEVICE_CHARS,
+} from './defaults';
 import { getFirebaseServices } from './firebase';
 
 export const DEFAULT_REMOTE_HYBRID_CONFIG: RemoteHybridConfig = {
-  maxOnDeviceChars: 7500,
-  cloudModelName: 'gemini-3.5-flash-lite',
+  maxOnDeviceChars: DEFAULT_MAX_ON_DEVICE_CHARS,
+  cloudModelName: DEFAULT_CLOUD_MODEL,
   // Failover uses a separate high-quota lite bucket; higher-tier flash is reserved for Cloud Deep.
-  cloudFallbackModelName: 'gemini-3.1-flash-lite',
-  cloudDeepModelName: 'gemini-3.6-flash',
+  cloudFallbackModelName: DEFAULT_CLOUD_FALLBACK_MODEL,
+  cloudDeepModelName: DEFAULT_CLOUD_DEEP_MODEL,
   strictPiiBlockEnabled: true,
+  useServerPromptTemplate: false,
+  templateVersion: DEFAULT_TEMPLATE_VERSION,
+  demoCacheOnly: false,
   configSource: 'default',
 };
+
+/** Clamps Remote Config numeric values to safe operational bounds (VB-176). */
+export function clampOnDeviceChars(raw: number): number {
+  if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_MAX_ON_DEVICE_CHARS;
+  return Math.max(MIN_ON_DEVICE_CHARS, Math.min(MAX_ON_DEVICE_CHARS_LIMIT, Math.round(raw)));
+}
 
 /** Accepts a JSON array of model names; anything malformed falls back to "no extra models". */
 function parseModelList(raw: string): string[] | undefined {
@@ -46,6 +64,9 @@ export const REMOTE_CONFIG_KEYS = [
   'max_on_device_chars',
   'strict_pii_block_enabled',
   'routing_policy',
+  'use_server_prompt_template',
+  'template_version',
+  'demo_cache_only',
 ] as const;
 
 export interface RemoteConfigParamView {
@@ -73,13 +94,17 @@ export async function loadRemoteHybridConfig(): Promise<RemoteHybridConfig> {
 
   try {
     await fetchAndActivate(remoteConfig);
-    const maxOnDeviceChars = getNumber(remoteConfig, 'max_on_device_chars') || 7500;
-    const cloudModelName = getString(remoteConfig, 'cloud_model_name') || 'gemini-3.5-flash-lite';
-    const strictPiiBlockEnabled = getBoolean(remoteConfig, 'strict_pii_block_enabled');
+    const maxOnDeviceChars = clampOnDeviceChars(getNumber(remoteConfig, 'max_on_device_chars'));
+    const cloudModelName = getString(remoteConfig, 'cloud_model_name').trim() || DEFAULT_CLOUD_MODEL;
+    // VB-034: strictPiiBlockEnabled can never be weakened remotely; always true.
+    const strictPiiBlockEnabled = true;
     const cloudFallbackModelName = getString(remoteConfig, 'cloud_fallback_model_name').trim() || undefined;
     const cloudDeepModelName = getString(remoteConfig, 'cloud_deep_model_name').trim() || undefined;
     const cloudModelFallbacks = parseModelList(getString(remoteConfig, 'cloud_model_fallbacks'));
     const routingPolicy = parseRoutingPolicy(getString(remoteConfig, 'routing_policy'));
+    const useServerPromptTemplate = getBoolean(remoteConfig, 'use_server_prompt_template');
+    const templateVersion = getString(remoteConfig, 'template_version').trim() || DEFAULT_TEMPLATE_VERSION;
+    const demoCacheOnly = getBoolean(remoteConfig, 'demo_cache_only');
 
     return {
       maxOnDeviceChars,
@@ -89,6 +114,9 @@ export async function loadRemoteHybridConfig(): Promise<RemoteHybridConfig> {
       cloudModelFallbacks,
       routingPolicy,
       strictPiiBlockEnabled,
+      useServerPromptTemplate,
+      templateVersion,
+      demoCacheOnly,
       configSource: 'remote',
       fetchedAt: new Date().toISOString(),
     };
