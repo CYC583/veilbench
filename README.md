@@ -1,14 +1,67 @@
 # VeilBench — Catch the $6,000 before you sign
 
-**Hybrid AI that cross-checks a client's contract and quote. The cloud reasons on relationships only, your device computes the exact gap, and every byte that left is verifiable.**
+**Leak-checked Hybrid AI that cross-checks a client's contract and quote. Names, amounts, and dates stay on your device; the cloud reasons on relationships only; your browser computes the exact gap; and every outbound byte is verifiable.**
 
 [![CI](https://github.com/CYC583/veilbench/actions/workflows/ci.yml/badge.svg)](https://github.com/CYC583/veilbench/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-0F766E.svg)](./LICENSE)
 [![Firebase AI Logic](https://img.shields.io/badge/Firebase-AI_Logic-B45309.svg)](https://firebase.google.com/docs/ai-logic)
 
-- **Live demo:** https://veilbench-hybrid-ai.web.app/ (no login; press **Run the 30-second demo**)
+- **Live demo (no login, 3-minute judge path):** https://veilbench-hybrid-ai.web.app/ → click **Run the 30-second demo**
+- **Demo video (≤ 3 min, English):** [[YC-FILL: public YouTube URL of the demo video]]
+- **Judges' rubric-to-code map:** [`docs/JUDGES.md`](./docs/JUDGES.md) · **Threat model:** [`docs/THREAT_MODEL.md`](./docs/THREAT_MODEL.md) · **Leak benchmark:** [`docs/BENCHMARK.md`](./docs/BENCHMARK.md)
+- **Why Hybrid (3 facts):** (1) Raw text & scan pixels are masked on-device via Gemini Nano (`ONLY_ON_DEVICE`) + deterministic rules (35/50 rules-only → **44/50** with Nano, 0 cloud calls); (2) Split-Knowledge sends only coarse relations (`[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3]`, `5–15%`) to Cloud Gemini (`PREFER_IN_CLOUD`) and computes exact `$6,000 (12.5%)` locally; (3) Offline Stage 2 runs on-device without a network.
 - **Platforms:** Web (Chrome, Gemini Nano via Firebase AI Logic) and iOS ([VeilBench Pocket](./ios/README.md), Apple Foundation Models via Firebase AI Logic)
 - Built for the Firebase **#BuildHybridAI** challenge. Not legal advice; all sample documents are fictional.
+
+---
+
+## Architecture & Split-Knowledge Data Flow
+
+```mermaid
+flowchart LR
+  subgraph Device["User's Device (Browser / iPhone)"]
+    Intake["File / Paste / Scan Intake\n(PDF, DOCX, PNG/JPG, Big5/UTF-8)"]
+    L1["Layer 1: Gemini Nano\n(ONLY_ON_DEVICE via firebase/ai)"]
+    L2["Layer 2: Deterministic Rules\n(NFKC, URLs, Names, Money, Dates)"]
+    Vault["Local Vault + Pixel Burn-In\n(Raw values never leave)"]
+    L3["Layer 3: Pre-Flight Circuit Breaker\n+ Residual Risk Scan + SHA-256"]
+    Math["Local Math & Decision Card\n({{DIFF}} -> $6,000 / 12.5%)"]
+  end
+  subgraph Cloud["Firebase (Spark Free Tier)"]
+    AppCheck["App Check\n(reCAPTCHA Enterprise / App Attest)"]
+    AILogic["Firebase AI Logic\n(Cloud Gemini, PREFER_IN_CLOUD)"]
+    RC["Remote Config\n(Model chain + routing_policy)"]
+    FS["Cloud Firestore\n(Opt-in token-only history)"]
+  end
+  Intake --> L1 & L2 --> Vault --> L3
+  L3 -- "Tokens + coarse relations only" --> AppCheck --> AILogic
+  RC -. "Live policy & fallback chain" .-> AILogic
+  AILogic -- "Contradictions + {{DIFF}} + email draft" --> Math
+  Math -. "Opt-in only (default OFF)" .-> FS
+```
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Local as Local Airlock & Vault (On-Device)
+  participant Nano as Gemini Nano (ONLY_ON_DEVICE)
+  participant Cloud as Cloud Gemini (Firebase AI Logic)
+
+  User->>Local: Drop contract ($48,000) + scanned quote ($42,000)
+  Local->>Nano: Raw text + image (stays on device)
+  Nano-->>Local: Contextual entity candidates
+  Local->>Local: Mask names/money/dates + burn image pixels + build coarse relations
+  Local->>Local: Layer 3 verify (0 enabled vault leaks) + SHA-256 receipt
+  par Parallel Hybrid
+    Local->>Nano: Stage 2 rapid triage (PREFER_ON_DEVICE, works offline)
+    Nano-->>User: First verdict card (in-place)
+  and
+    Local->>Cloud: Tokenized envelope + "[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3] (5-15%)"
+    Cloud-->>Local: Cross-doc redlines + "{{DIFF:[MONEY_AMOUNT_1]-[MONEY_AMOUNT_3]}}"
+  end
+  Local->>Local: Compute exact gap "$6,000 (12.5%)" & rehydrate tokens locally
+  Local-->>User: Final Decision Card + verifiable outbound.json receipt
+```
 
 ---
 
