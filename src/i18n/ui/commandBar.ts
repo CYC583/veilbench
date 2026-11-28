@@ -11,6 +11,10 @@ export const commandBar = {
     zh: '多模態零外洩混合 AI 文件稽核與談判工作台',
   },
   routingModeAria: { en: 'Hybrid Inference Routing Mode', zh: 'Hybrid 推論路由模式' },
+  cloudDeepHint: {
+    en: 'Cloud Deep uses a higher-tier model with a tighter free-tier daily quota; falls back to Lite & local results if exhausted.',
+    zh: '「雲端深度」會優先使用高階模型（免費層每日額度較緊），額度用盡時會自動降級至 Lite 模型或本機結果。',
+  },
   online: { en: 'ONLINE', zh: '連線中' },
   offline: { en: 'OFFLINE', zh: '離線' },
   toggleLocaleTitle: {

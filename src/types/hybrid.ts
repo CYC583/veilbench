@@ -36,6 +36,8 @@ export interface RemoteHybridConfig {
   cloudModelName: string;
   /** Remote Config `cloud_fallback_model_name`: used after the primary model keeps failing. */
   cloudFallbackModelName?: string;
+  /** Remote Config `cloud_deep_model_name`: higher-tier model used only when Cloud Deep is selected. */
+  cloudDeepModelName?: string;
   /** Remote Config `cloud_model_fallbacks` (JSON array), tried in order after the primary model. */
   cloudModelFallbacks?: string[];
   strictPiiBlockEnabled: boolean;

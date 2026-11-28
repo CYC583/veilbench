@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CloudInferenceError, classifyAiError, cloudModelChain, describeCloudFailure, runWithCloudResilience,
 } from '../../src/core';
+import { DEFAULT_REMOTE_HYBRID_CONFIG } from '../../src/config/remoteConfig';
 
 const httpError = (status: number) => Object.assign(
   new Error(`AI: Error fetching from https://example.invalid/v1beta/projects/demo-project/models/m:generateContent: [${status} ] high demand (AI/fetch-error)`),
@@ -102,6 +103,15 @@ describe('runWithCloudResilience', () => {
     expect(cloudModelChain('m1', ' m1 ')).toEqual(['m1']);
     expect(cloudModelChain('m1', '')).toEqual(['m1']);
     expect(cloudModelChain('m1', ['m2', 'm1', ' m3 ', 'm2'])).toEqual(['m1', 'm2', 'm3']);
+  });
+
+  it('uses high-quota lite models in the default chain and reserves 3.6-flash for Cloud Deep (VB-010)', () => {
+    const defaultChain = cloudModelChain(
+      DEFAULT_REMOTE_HYBRID_CONFIG.cloudModelName,
+      DEFAULT_REMOTE_HYBRID_CONFIG.cloudFallbackModelName ?? '',
+    );
+    expect(defaultChain).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+    expect(DEFAULT_REMOTE_HYBRID_CONFIG.cloudDeepModelName).toBe('gemini-3.6-flash');
   });
 });
 

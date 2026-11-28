@@ -676,6 +676,7 @@ export function useWorkbenchStore() {
         sanitizedText: sanitizedCombined,
         mode: decision.recommendedMode,
         remoteConfig,
+        preferDeepModel: userPreference === 'cloud_deep',
         onRetryNotice: inParallel ? undefined : setStageMessage,
       });
       if (signal.aborted) return null; // superseded or cancelled: never show a stale answer
@@ -779,6 +780,7 @@ export function useWorkbenchStore() {
         templateProof: { vault, disabledTokens, proof },
         mode: decision.recommendedMode,
         remoteConfig,
+        preferDeepModel: userPreference === 'cloud_deep',
         onRetryNotice: inParallel ? undefined : setStageMessage,
         onlyParts: retryOnly && deepAudit ? [retryOnly] : undefined,
       });
@@ -956,6 +958,7 @@ export function useWorkbenchStore() {
           sanitizedUserQuestion: sanitizedQuestion,
           mode: decision.recommendedMode,
           remoteConfig,
+          preferDeepModel: userPreference === 'cloud_deep',
           onRetryNotice: setStageMessage,
         });
 

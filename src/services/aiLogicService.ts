@@ -222,13 +222,17 @@ async function callWithResilience<T>(
     onRetryNotice?: (message: string) => void;
     /** Override same-model retries (Stage 4 fails over to the next model immediately). */
     retriesPerModel?: number;
+    /** True only when user explicitly selected Cloud Deep mode. */
+    preferDeepModel?: boolean;
   },
   run: (modelName: string) => Promise<T>
 ): Promise<{ value: T; modelUsed: string }> {
   const onDeviceOnly = ctx.mode === 'only_on_device';
+  const deepPrimary = ctx.preferDeepModel ? ctx.remoteConfig.cloudDeepModelName : undefined;
   const models = onDeviceOnly
     ? [ctx.remoteConfig.cloudModelName]
-    : cloudModelChain(ctx.remoteConfig.cloudModelName, [
+    : cloudModelChain(deepPrimary || ctx.remoteConfig.cloudModelName, [
+        ...(deepPrimary ? [ctx.remoteConfig.cloudModelName] : []),
         ...(ctx.remoteConfig.cloudModelFallbacks ?? []),
         ...(ctx.remoteConfig.cloudFallbackModelName ? [ctx.remoteConfig.cloudFallbackModelName] : []),
       ]);
@@ -439,6 +443,7 @@ export async function runRapidTriage(params: {
   sanitizedText: string;
   mode: HybridInferenceMode;
   remoteConfig: RemoteHybridConfig;
+  preferDeepModel?: boolean;
   onRetryNotice?: (message: string) => void;
 }): Promise<{ triage: TriageResult; telemetry: TelemetryEvent }> {
   const started = performance.now();
@@ -468,6 +473,7 @@ export async function runRapidTriage(params: {
         inputChars: params.sanitizedText.length,
         started,
         signal: params.signal,
+        preferDeepModel: params.preferDeepModel,
         onRetryNotice: params.onRetryNotice,
       },
       async (modelName) => {
@@ -593,6 +599,7 @@ export async function runDeepRedlineAudit(params: {
   documents: WorkbenchDocument[];
   mode: HybridInferenceMode;
   remoteConfig: RemoteHybridConfig;
+  preferDeepModel?: boolean;
   onRetryNotice?: (message: string) => void;
   /** Approval and reviewed image hashes captured together with this exact envelope. */
   templateProof?: TemplateProof;
@@ -653,6 +660,7 @@ export async function runDeepRedlineAudit(params: {
         inputChars: text.length,
         started,
         signal: params.signal,
+        preferDeepModel: params.preferDeepModel,
         onRetryNotice: (msg) => params.onRetryNotice?.(`[${part}] ${msg}`),
         // Measured: a 500 on the primary rarely clears within seconds, but the fallback model usually
         // answers — so fail over immediately instead of re-queueing a long generation on the same model.
@@ -788,6 +796,7 @@ export async function runNegotiationChatTurn(params: {
   sanitizedUserQuestion: string;
   mode: HybridInferenceMode;
   remoteConfig: RemoteHybridConfig;
+  preferDeepModel?: boolean;
   onChunk?: (accumulatedSanitized: string) => void;
   onRetryNotice?: (message: string) => void;
 }): Promise<{ sanitizedReply: string; actualSource: ActualInferenceSource; telemetry: TelemetryEvent }> {
@@ -828,6 +837,7 @@ export async function runNegotiationChatTurn(params: {
         inputChars: prompt.length,
         started,
         signal: params.signal,
+        preferDeepModel: params.preferDeepModel,
         onRetryNotice: params.onRetryNotice,
       },
       async (modelName) => {
