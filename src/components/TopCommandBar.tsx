@@ -76,7 +76,7 @@ export function TopCommandBar({
                 VeilBench
               </span>
               <span className="rounded border border-[#E2E5EA] bg-[#F8F9FA] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#5C626E]">
-                Zero-Leak Hybrid AI
+                Leak-Checked Hybrid AI
               </span>
             </div>
             <p className="hidden text-[12px] text-[#5C626E] sm:block">
@@ -96,7 +96,13 @@ export function TopCommandBar({
               <button
                 key={opt.id}
                 type="button"
-                title={opt.id === 'cloud_deep' ? t(UI.commandBar.cloudDeepHint) : undefined}
+                title={
+                  opt.id === 'cloud_deep'
+                    ? t(UI.commandBar.cloudDeepHint)
+                    : opt.id === 'strict_local_only'
+                      ? 'On-device only: zero cloud calls.'
+                      : 'Auto Hybrid: mask on-device, audit tokens & relations in cloud.'
+                }
                 onClick={() => onChangePreference(opt.id)}
                 className={`min-h-[34px] rounded px-2.5 py-1 text-[12px] font-medium transition-all active:translate-y-px ${
                   active
@@ -145,6 +151,8 @@ export function TopCommandBar({
           <button
             type="button"
             onClick={onToggleHistory}
+            aria-label={t(UI.commandBar.history)}
+            title={t(UI.commandBar.history)}
             className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#E2E5EA] bg-[#FFFFFF] px-2.5 py-1 text-[12px] font-medium text-[#141518] transition-colors hover:border-[#0F766E]/50 active:translate-y-px"
           >
             <History className="h-3.5 w-3.5 text-[#5C626E]" />

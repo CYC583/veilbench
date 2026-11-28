@@ -1,0 +1,16 @@
+{
+  "name": "VeilBench — Hybrid AI Document Auditor",
+  "short_name": "VeilBench",
+  "description": "Catch the $6,000 before you sign. On-device masking + Split-Knowledge Hybrid AI.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8F9FA",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

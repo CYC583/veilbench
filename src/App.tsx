@@ -15,6 +15,7 @@ import { SessionHistoryDrawer } from './components/SessionHistoryDrawer';
 import { DecisionCard } from './components/DecisionCard';
 import { HeroIntro } from './components/HeroIntro';
 import { RelayOpener } from './components/RelayOpener';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import {
   READY_MESSAGE,
   parseIntakeMessage,
@@ -45,7 +46,8 @@ const GUIDED_STEPS: Array<{ en: string; zh: string }> = [
 ];
 
 function scrollToTestId(id: string) {
-  document.querySelector(`[data-testid="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  document.querySelector(`[data-testid="${id}"]`)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
 }
 
 export function App() {
@@ -53,6 +55,12 @@ export function App() {
   const t = translator(state.locale);
   const [demoStep, setDemoStep] = useState<number | null>(null);
   const [intakeNotice, setIntakeNotice] = useState<string | null>(null);
+
+  // VB-177: Keep <html lang> synchronized with active locale for screen readers.
+  useEffect(() => {
+    const htmlLang: Record<string, string> = { en: 'en', 'zh-TW': 'zh-Hant' };
+    document.documentElement.lang = htmlLang[state.locale] ?? 'en';
+  }, [state.locale]);
 
   // A10 + A11: the Chrome extension (postMessage) and browser agents (WebMCP) can hand in a document.
   const addDocumentRef = useRef<(doc: IntakeDocument) => void>(() => {});
@@ -168,7 +176,11 @@ export function App() {
         </div>
       )}
 
+      <ErrorBoundary onReset={actions.clearWorkspace}>
       <main className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6">
+        {!(state.documents.length === 0 && demoStep === null) && (
+          <h1 className="sr-only">VeilBench — Leak-Checked Hybrid AI Document Auditor</h1>
+        )}
         {state.documents.length === 0 && demoStep === null ? (
           <HeroIntro
             locale={state.locale}
@@ -350,6 +362,7 @@ export function App() {
           deepRunning={state.deepRunning}
         />
       </main>
+      </ErrorBoundary>
 
       <p className="mx-auto max-w-[1440px] px-4 pb-16 font-mono text-[10.5px] text-[#5C626E] sm:px-6">
         build {__BUILD_ID__}
