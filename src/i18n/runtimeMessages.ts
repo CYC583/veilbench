@@ -30,7 +30,7 @@ const RULES: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
     m => `雲端額度暫時用完（已在 ${m[2]} 個模型上嘗試 ${m[1]} 次）。資料仍留在本機，請稍後重試或切換為僅限本機。`],
   [/^Cloud Gemini returned an unreadable answer .*$/, () => 'Cloud Gemini 回傳了無法解讀的內容，因此沒有顯示任何結果。請重試。'],
   [/^The configured cloud model is unavailable .*$/, () => '設定的雲端模型目前無法使用。請重試，或切換為僅限本機模式。'],
-  [/^Firebase App Check rejected the cloud request\. .*$/, () => 'Firebase App Check 拒絕了這次雲端請求。請重新整理頁面以更新驗證後再試。'],
+  [/^Cloud verification is temporarily unavailable\. .*$/, () => '雲端驗證暫時不可用，已顯示本機結果。請稍後再試，或改用其他瀏覽器設定檔。'],
   [/^The network dropped before Cloud Gemini responded\. .*$/, () => '在 Cloud Gemini 回應前網路中斷。請重新連線後再試；本機脫敏在離線時仍可運作。'],
   [/^Cloud Gemini request failed unexpectedly .*$/, () => 'Cloud Gemini 請求意外失敗。已脫敏的內容不受影響，請重試。'],
   [/^Original value for (\[[A-Z_]+_\d+\]) remains in payload\.$/, m => `${m[1]} 的原始值仍留在內容中。`],

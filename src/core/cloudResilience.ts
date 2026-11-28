@@ -99,7 +99,7 @@ export function describeCloudFailure(kind: CloudFailureKind, attempts: CloudAtte
     case 'model_unavailable':
       return `The configured cloud model is unavailable (${tried}). Retry, or switch to Local Only mode.`;
     case 'app_check':
-      return 'Firebase App Check rejected the cloud request. Reload the page to refresh the attestation token, then retry.';
+      return 'Cloud verification is temporarily unavailable. Local-only results are shown. Try again later or use a different browser profile.';
     case 'network':
       return 'The network dropped before Cloud Gemini responded. Reconnect and retry — local redaction keeps working offline.';
     default:

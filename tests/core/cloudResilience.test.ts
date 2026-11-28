@@ -74,6 +74,10 @@ describe('runWithCloudResilience', () => {
     expect(err.kind).toBe('app_check');
     expect(run).toHaveBeenCalledTimes(1);
     expect(err.message).not.toMatch(/https?:|projects\/|demo-project/);
+    expect(err.message).toBe(
+      'Cloud verification is temporarily unavailable. Local-only results are shown. Try again later or use a different browser profile.',
+    );
+    expect(err.message).not.toMatch(/reload/i);
   });
 
   it('gives up after exhausting every model and reports a friendly summary', async () => {
