@@ -295,10 +295,12 @@ export function computeLocalDiff(a: string, b: string, vault: VaultMap): LocalDi
 
 /** Every {{DIFF:[A]-[B]}} placeholder in a text, as token pairs. */
 export function findDiffPlaceholders(text: string): Array<[string, string]> {
+  if (typeof text !== 'string' || !text) return [];
   return Array.from(text.matchAll(diffPattern), m => [m[1], m[2]] as [string, string]);
 }
 
 export function rehydrateWithLocalMath(text: string, vault: VaultMap): string {
+  if (typeof text !== 'string' || !text) return '';
   const withMath = text.replace(diffPattern, (match, a: string, b: string) => {
     const d = computeLocalDiff(a, b, vault);
     return d ? `${d.diff < 0 ? '-' : ''}${d.amountText} (${d.pct.toFixed(1)}%)` : match;
@@ -307,5 +309,6 @@ export function rehydrateWithLocalMath(text: string, vault: VaultMap): string {
 }
 
 export function countLocalMathPlaceholders(text: string): number {
+  if (typeof text !== 'string' || !text) return 0;
   return Array.from(text.matchAll(diffPattern)).length;
 }

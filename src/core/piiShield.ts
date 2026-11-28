@@ -51,6 +51,7 @@ function foldAccentsAndCase(value: string): string {
 }
 
 export function findAliases(text: string) {
+  if (typeof text !== 'string' || !text) return ''.matchAll(aliasPattern);
   return text.matchAll(aliasPattern);
 }
 
@@ -525,6 +526,7 @@ export function redactWithVault(text: string, vault: VaultMap): string {
 }
 
 export function rehydrateText(sanitizedText: string, vault: VaultMap): string {
+  if (typeof sanitizedText !== 'string' || !sanitizedText) return '';
   const restored = sanitizedText.replace(/\[[^\[\]]+\]/g, token => vault.byToken[token]?.originalValue ?? token);
   return restored.replace(escapedLiteralPattern, (_m, inner) => `[${inner}]`);
 }

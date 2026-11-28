@@ -33,6 +33,7 @@ export const WALK_AWAY_HIGH_COUNT = 3;
 
 /** Models often prefix clause titles with their own numbering ("3. LIABILITY"); drop it after sorting. */
 function stripNumbering(title: string): string {
+  if (typeof title !== 'string') return '';
   return title.replace(/^\s*(?:\d+|[A-Z])[.)]\s+/, '').trim() || title;
 }
 
@@ -104,21 +105,30 @@ export function buildDecisionCard(params: {
 }): DecisionCard | null {
   const { triage, deepAudit, vault } = params;
 
-  if (deepAudit && (deepAudit.contradictions.length || deepAudit.redlines.length
-    || deepAudit.playbook.executiveSummary)) {
-    const counts = { high: 0, medium: 0, low: 0 };
-    for (const f of [...deepAudit.contradictions, ...deepAudit.redlines]) counts[f.severity] += 1;
-    const gap = largestGap([
-      ...deepAudit.contradictions.flatMap(c => [c.description, c.recommendation]),
-      deepAudit.playbook.executiveSummary,
-      ...deepAudit.playbook.counterpartyPushback.map(p => p.recommendedResponse),
-      deepAudit.playbook.readyToSendEmailSanitized,
-    ], vault, deepAudit.contradictions.length > 0);
-    const clausesToFix = [...deepAudit.redlines]
-      .sort((x, y) => severityRank[x.severity] - severityRank[y.severity])
-      .map(r => ({ title: stripNumbering(r.clauseTitle), severity: r.severity }));
-    const highContradictions = deepAudit.contradictions.filter(c => c.severity === 'high').length;
-    return { ...decide(counts, highContradictions, gap), basis: 'deep_audit', gap, clausesToFix, counts };
+  if (deepAudit) {
+    const contradictions = Array.isArray(deepAudit.contradictions) ? deepAudit.contradictions : [];
+    const redlines = Array.isArray(deepAudit.redlines) ? deepAudit.redlines : [];
+    const playbook = deepAudit.playbook;
+    if (contradictions.length || redlines.length || playbook?.executiveSummary) {
+      const counts = { high: 0, medium: 0, low: 0 };
+      for (const f of [...contradictions, ...redlines]) {
+        if (f?.severity && f.severity in counts) counts[f.severity] += 1;
+      }
+      const texts = [
+        ...contradictions.flatMap(c => [c?.description, c?.recommendation]),
+        playbook?.executiveSummary,
+        ...(Array.isArray(playbook?.counterpartyPushback)
+          ? playbook.counterpartyPushback.map(p => p?.recommendedResponse)
+          : []),
+        playbook?.readyToSendEmailSanitized,
+      ].filter((s): s is string => typeof s === 'string' && s.length > 0);
+      const gap = largestGap(texts, vault, contradictions.length > 0);
+      const clausesToFix = [...redlines]
+        .sort((x, y) => (severityRank[x.severity] ?? 2) - (severityRank[y.severity] ?? 2))
+        .map(r => ({ title: stripNumbering(r.clauseTitle), severity: r.severity }));
+      const highContradictions = contradictions.filter(c => c.severity === 'high').length;
+      return { ...decide(counts, highContradictions, gap), basis: 'deep_audit', gap, clausesToFix, counts };
+    }
   }
 
   if (triage) {
