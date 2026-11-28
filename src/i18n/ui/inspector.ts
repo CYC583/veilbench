@@ -41,8 +41,8 @@ export const inspector = {
   legendAria: { en: 'How to read this payload', zh: '如何閱讀這份送出內容' },
   legendProtectedLabel: { en: 'Protected · replaced with tokens', zh: '受保護 · 已換成代號' },
   legendProtectedBody: {
-    en: 'People, organizations, addresses, IDs, money amounts, dates and account numbers. They appear here only as tokens such as',
-    zh: '人名、組織、地址、證號、金額、日期與帳號。在這裡只會以代號出現，例如',
+    en: 'People, organizations, addresses, IDs, money amounts, dates and account numbers are replaced on this device with tokens such as',
+    zh: '人名、組織、地址、證號、金額、日期與帳號會在這台裝置上換成代號，例如',
   },
   legendStructuralLabel: { en: 'Structural terms · kept readable on purpose', zh: '條款結構 · 刻意保留原文' },
   legendStructuralBody: {
