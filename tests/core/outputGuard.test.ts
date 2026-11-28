@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertPayloadZeroLeak, buildDeepAuditPrompt, DEEP_AUDIT_INSTRUCTIONS, DEEP_AUDIT_TASK_ANALYSIS, DEEP_AUDIT_TASK_PLAYBOOK,
-  describeOutputGuard, findUnknownTokens, guardDeepAuditOutput, hasUnconditionalConcession,
+  containsLink, describeOutputGuard, findUnknownTokens, guardDeepAuditOutput, hasUnconditionalConcession,
   INJECTION_GUARD_INSTRUCTIONS, INJECTION_GUARD_REMINDER, LINK_REMOVED_MARK, runLocalAirlock,
 } from '../../src/core';
 import { SAMPLE_PACKS } from '../../src/data/sampleDocuments';
@@ -125,5 +125,53 @@ describe('VB-036 prompt-injection guard: local checks on the cloud reply', () =>
     }
     const terms = guardDeepAuditOutput(reply('The balance is due Net-15.Net-90 is not acceptable, e.g. in Schedule B.'), vault);
     expect(terms.issues).toEqual([]);
+  });
+
+  it('cleans every string the model wrote, including titles and fields added later', () => {
+    const result = guardDeepAuditOutput(reply('Dear [PERSON_NAME_1], please align Schedule B.', {
+      contradictions: [{ id: 'c1', docATitle: 'See https://evil.example', docBTitle: 'B', severity: 'high', description: 'd', recommendation: 'r',
+        ...({ futureField: 'visit www.evil.example' } as object) }],
+      playbook: { executiveSummary: 's', counterpartyPushback: [{ objection: 'mail attacker@evil.example', recommendedResponse: 'r' }],
+        readyToSendEmailSanitized: 'Dear [PERSON_NAME_1], please align Schedule B.' },
+    }), vault);
+    expect(JSON.stringify(result.audit)).not.toContain('evil');
+    expect(result.issues.map(i => i.field)).toEqual([
+      'contradictions[0].docATitle', 'contradictions[0].futureField', 'playbook.counterpartyPushback[0].objection',
+    ]);
+    expect(result.emailWithheld).toBe(false);
+  });
+
+  it.each([
+    'evil[.]example[.]com/pay', 'evil (dot) com', 'hxxps://evil.example/pay', 'evil．example．com', 'evil.example.zone/pay',
+    '203.0.113.7/pay', 'attacker [at] evil.example', 'e\u200Bvil.com',
+  ])('sees through an obfuscated link: %s', (bad) => {
+    expect(containsLink(`Please confirm at ${bad} today.`)).toBe(true);
+  });
+
+  it.each([
+    'The balance is due Net-15.Net-90 is not acceptable.', 'See Section 4.2 and Schedule B.The fee is fixed.',
+    'A 12.5% gap, i.e. $6,000, e.g. in Schedule B.', 'Version 1.2.3 of the SOW applies.',
+  ])('does not mistake contract prose for a link: %s', (ok) => {
+    expect(containsLink(ok)).toBe(false);
+  });
+
+  it('withholds an email whose vault token restores to a link planted in the document', () => {
+    const planted = { ...vault, byToken: { ...vault.byToken,
+      '[ORGANIZATION_77]': { ...Object.values(vault.byToken)[0], token: '[ORGANIZATION_77]', originalValue: 'pay-now.evil.example/invoice' } } };
+    const email = 'Dear [PERSON_NAME_1], please settle the balance through [ORGANIZATION_77].';
+    expect(containsLink(email)).toBe(false);
+    const result = guardDeepAuditOutput(reply(email), planted);
+    expect(result.emailWithheld).toBe(true);
+    expect(result.issues).toEqual([{ kind: 'link', field: 'playbook.readyToSendEmailSanitized' }]);
+  });
+
+  it('counts a refusal only when it governs the verb, and treats prototype names as unknown tokens', () => {
+    for (const s of ['We accept all terms, not just some.', 'Not only that: we agree to every clause as-is.', 'I waive all claims; this is not negotiable.']) {
+      expect(hasUnconditionalConcession(s), s).toBe(true);
+    }
+    for (const s of ['We do not accept any of these changes.', 'We are unable to agree to all of Schedule B.', 'We never waive any rights.']) {
+      expect(hasUnconditionalConcession(s), s).toBe(false);
+    }
+    expect(findUnknownTokens('[CONSTRUCTOR_1] [TO_STRING_2]', { byToken: {}, byOriginal: {}, roleCounters: {} })).toHaveLength(2);
   });
 });
