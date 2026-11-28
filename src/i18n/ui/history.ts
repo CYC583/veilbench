@@ -16,4 +16,13 @@ export const history = {
   deleteSession: (title: string): Msg => ({ en: `Delete session: ${title}`, zh: `刪除紀錄：${title}` }),
   confirmDelete: { en: 'Confirm delete', zh: '確定刪除？' },
   delete: { en: 'Delete', zh: '刪除' },
+  cloudOptInLabel: { en: 'Save sanitized history to cloud (Firestore)', zh: '將脫敏紀錄同步至雲端（Firestore）' },
+  cloudOptInLocalOnly: {
+    en: 'Off by default — sessions stay on this device only.',
+    zh: '預設關閉 — 紀錄僅留在本機裝置。',
+  },
+  cloudOptInEnabled: {
+    en: 'Enabled — Layer 3-verified tokenized summaries sync to your anonymous UID.',
+    zh: '已開啟 — 僅將通過 Layer 3 的代號化摘要同步至匿名 UID。',
+  },
 } satisfies Record<string, Msg | MsgFn<never[]>>;

@@ -46,34 +46,53 @@ export async function scanIncomingDocuments(params: {
   existingCategories: WorkbenchDocument['category'][];
   routing: RoutingInputs;
   pushTelemetry: (evt: TelemetryEvent) => void;
+  /** Optional per-document progress callback (VB-163). */
+  onProgress?: (completed: number, total: number, docTitle: string) => void;
 }): Promise<AirlockBatchResult> {
   let vault = params.startVault;
   const entitiesByDoc = { ...params.startEntitiesByDoc };
   const processed: WorkbenchDocument[] = [];
   let lastDecision: RouterDecision | null = null;
+  const total = params.incomingDocs.length;
 
-  for (const doc of params.incomingDocs) {
-    const decision = decideHybridRoute({
+  // VB-163: Plan routes and run independent on-device Nano PII scans concurrently,
+  // then fold candidates into the shared vault in deterministic document order.
+  const decisions = params.incomingDocs.map((doc) =>
+    decideHybridRoute({
       ...params.routing,
       categories: params.existingCategories,
       task: 'pii_scan',
       charLength: doc.rawText.length,
       hasImage: Boolean(doc.rawImageDataUrl),
       isPayloadSanitized: false,
-    });
-    lastDecision = decision;
+    }),
+  );
 
-    let nanoCandidates: ReturnType<typeof parseNanoEntitiesDefensive> = [];
-    if (decision.targetEngine === 'on_device') {
+  let completed = 0;
+  const nanoResults = await Promise.all(
+    params.incomingDocs.map(async (doc, idx) => {
+      const decision = decisions[idx];
+      if (decision.targetEngine !== 'on_device') return null;
       const scan = await runOnDevicePiiScan({
         rawText: doc.rawText,
         rawImageDataUrl: doc.rawImageDataUrl,
         remoteConfig: params.routing.remoteConfig,
         parseDefensive: parseNanoEntitiesDefensive,
       });
-      nanoCandidates = scan.candidates;
-      params.pushTelemetry(scan.telemetry);
-    }
+      completed += 1;
+      params.onProgress?.(completed, total, doc.title);
+      return scan;
+    }),
+  );
+
+  for (let idx = 0; idx < params.incomingDocs.length; idx++) {
+    const doc = params.incomingDocs[idx];
+    const decision = decisions[idx];
+    lastDecision = decision;
+
+    const scan = nanoResults[idx];
+    const nanoCandidates = scan ? scan.candidates : [];
+    if (scan) params.pushTelemetry(scan.telemetry);
 
     const started = performance.now();
     const airlock = runLocalAirlock({
@@ -83,6 +102,8 @@ export async function scanIncomingDocuments(params: {
       existingVault: vault,
     });
     if (decision.targetEngine !== 'on_device') {
+      completed += 1;
+      params.onProgress?.(completed, total, doc.title);
       // Measured, not mocked: real deterministic-shield latency and the entities it actually intercepted.
       params.pushTelemetry({
         id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,

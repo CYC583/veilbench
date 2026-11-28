@@ -5,8 +5,9 @@ service cloud.firestore {
     function validExcerpt(item) {
       return (item is string && item.size() <= 1500)
         || (item is map
-            && item.keys().hasOnly(['id', 'title', 'sanitizedText'])
+            && item.keys().hasOnly(['id', 'documentId', 'title', 'sanitizedText'])
             && (!('id' in item) || (item.id is string && item.id.size() <= 80))
+            && (!('documentId' in item) || (item.documentId is string && item.documentId.size() <= 80))
             && (!('title' in item) || (item.title is string && item.title.size() <= 200))
             && (!('sanitizedText' in item) || (item.sanitizedText is string && item.sanitizedText.size() <= 1500)));
     }

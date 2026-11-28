@@ -91,4 +91,13 @@ export const inspector = {
   colLayer3: { en: 'Layer 3 text', zh: '已過 Layer 3' },
   yes: { en: 'yes', zh: '是' },
   noMatch: { en: 'no match', zh: '未對到' },
+  residualTitle: (n: number) => ({
+    en: `Residual risk review (${n} item${n === 1 ? '' : 's'} still visible)`,
+    zh: `殘餘風險檢視（仍有 ${n} 項可見字詞）`,
+  }),
+  residualHint: {
+    en: 'Layer 3 verifies your active masks, while this heuristic scan highlights remaining numbers or capitalized phrases you may want to mask.',
+    zh: 'Layer 3 會驗證已啟用的遮蔽；此啟發式掃描會標出仍可見的數字或疑似名稱，方便您補遮。',
+  },
+  residualMaskBtn: { en: 'Mask', zh: '遮蔽' },
 } satisfies Record<string, Msg | MsgFn<never[]>>;

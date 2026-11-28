@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Clock, Database, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useDialogA11y } from './useDialogA11y';
+import { isCloudHistoryEnabled, setCloudHistoryEnabled } from '../services/sessionStore';
 import type { SanitizedFirestoreSession, SupportedLocale } from '../types/audit';
 import { UI, translator } from '../i18n/ui';
 
@@ -27,6 +28,7 @@ export function SessionHistoryDrawer({
   const panelRef = useRef<HTMLDivElement | null>(null);
   // Two-step delete: the first click arms it, the second confirms ('all' or a session id).
   const [armed, setArmed] = useState<string | null>(null);
+  const [cloudSync, setCloudSync] = useState<boolean>(() => isCloudHistoryEnabled());
   useDialogA11y(panelRef, isOpen, onClose);
 
   if (!isOpen) return null;
@@ -90,6 +92,28 @@ export function SessionHistoryDrawer({
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto p-5">
+          <div className="rounded-md border border-[#E2E5EA] bg-[#F8F9FA] p-3">
+            <label className="flex cursor-pointer items-start justify-between gap-3">
+              <div>
+                <div className="text-[12.5px] font-medium text-[#141518]">
+                  {t(UI.history.cloudOptInLabel)}
+                </div>
+                <p className="mt-0.5 text-[11.5px] leading-snug text-[#5C626E]">
+                  {cloudSync ? t(UI.history.cloudOptInEnabled) : t(UI.history.cloudOptInLocalOnly)}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={cloudSync}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setCloudHistoryEnabled(next);
+                  setCloudSync(next);
+                }}
+                className="mt-0.5 h-4 w-4 accent-[#0F766E]"
+              />
+            </label>
+          </div>
           {sessions.length === 0 ? (
             <div className="rounded-md border border-dashed border-[#E2E5EA] bg-[#F8F9FA] p-4 text-[13px] text-[#5C626E]">
               {t(UI.history.empty)}
