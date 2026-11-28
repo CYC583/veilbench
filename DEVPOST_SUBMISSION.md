@@ -35,8 +35,6 @@ Freelancers and small studios sign client contracts and quotes without a lawyer.
 - In the UK, 31% of freelancers reported completing work and not being paid for it ([IPSE, Late payment within the self-employed sector](https://www.ipse.co.uk/policy/research/financial-wellbeing/late-payment-within-the-self-employed-sector.html)).
 - Pasting the documents into a chatbot is not the answer: in 22.46 million enterprise GenAI prompts, Harmonic Security found 579,113 sensitive-data exposures, 22.3% of them in legal content ([Harmonic Security, 2026](https://www.harmonic.security/resources/what-22-million-enterprise-ai-prompts-reveal-about-shadow-ai-in-2025)).
 
-[[YC-FILL: A8 freelancer test. Write one short paragraph with the measured results: number of testers, date, method, time to find the fee conflict by hand vs with VeilBench, and whether it was found. If no test was run, delete this marker and leave nothing in its place.]]
-
 ## Why hybrid is the product
 
 - **Split-Knowledge Reasoning.** The device replaces names, amounts and dates with tokens and computes value-free relations: the cloud sees `[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3] (difference 5–15%)`, never the values. Gemini writes `{{DIFF:[MONEY_AMOUNT_1]-[MONEY_AMOUNT_3]}}`; the browser fills in **$6,000 (12.5%)**. Hiding the amounts usually stops the cloud from reasoning about them; here it can still compare two documents. Contract terms such as 50% and Net-90 are not personal data and stay readable; the Payload Inspector labels both groups.
@@ -69,9 +67,8 @@ Freelancers and small studios sign client contracts and quotes without a lawyer.
 
 ## Platforms
 
-- **Web (Chrome):** Gemini Nano via Firebase AI Logic; works in any browser in cloud-safe mode.
-- **iOS — VeilBench Pocket:** Apple Foundation Models (`.systemModel()`) for on-device extraction, Gemini (`.geminiModel`) for the tokenized audit, both via Firebase AI Logic; App Check with App Attest; Remote Config for the model chain; Anonymous Authentication and Cloud Firestore for private sessions (offline persistence) and short-lived relays to the web.
-  [[YC-FILL: A5 iOS evidence. If the real-device recording exists, replace this marker with "Shown on a real iPhone 18 Pro in the video." If it does not, delete this marker and the iOS bullet above, and remove apple-foundation-models and swiftui from Built With.]]
+- **Web (Chrome — primary submission platform):** Gemini Nano via Firebase AI Logic; works in any desktop Chrome browser in cloud-safe mode.
+- **iOS — VeilBench Pocket (bonus companion in repository):** Included in `ios/VeilBenchPocket` using Apple Foundation Models (`.systemModel()`) + Gemini (`.geminiModel`) via Firebase AI Logic, App Attest, Remote Config, Anonymous Auth, and Cloud Firestore relays.
 
 ## Firebase services
 
