@@ -17,8 +17,12 @@
   "permissions": [
     "activeTab",
     "contextMenus",
-    "storage"
+    "storage",
+    "sidePanel"
   ],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
   "host_permissions": ["https://veilbench-hybrid-ai.web.app/*"],
   "background": {
     "service_worker": "worker.js",
