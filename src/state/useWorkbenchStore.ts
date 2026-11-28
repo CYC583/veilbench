@@ -191,7 +191,7 @@ export function useWorkbenchStore() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [nanoStatus, setNanoStatus] = useState<NanoAvailabilityStatus>('unavailable');
+  const [nanoStatus, setNanoStatus] = useState<NanoAvailabilityStatus>('checking');
   const [userPreference, setUserPreference] = useState<UserRoutingPreference>('auto_hybrid');
   const [remoteConfig, setRemoteConfig] = useState<RemoteHybridConfig>(
     DEFAULT_REMOTE_HYBRID_CONFIG

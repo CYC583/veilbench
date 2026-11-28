@@ -196,3 +196,25 @@ export async function runWithCloudResilience<T>(
   }
   throw new CloudInferenceError(lastKind, attempts);
 }
+
+/**
+ * VB-043 / VB-084: Lightweight in-tab token bucket (default 10 RPM) for Spark free-tier protection.
+ */
+export class ClientRateLimiter {
+  private timestamps: number[] = [];
+
+  constructor(
+    private readonly maxRequests = 10,
+    private readonly windowMs = 60_000,
+  ) {}
+
+  tryAcquire(now = Date.now()): { allowed: boolean; retryAfterMs: number; remaining: number } {
+    this.timestamps = this.timestamps.filter((t) => now - t < this.windowMs);
+    if (this.timestamps.length >= this.maxRequests) {
+      const oldest = this.timestamps[0];
+      return { allowed: false, retryAfterMs: Math.max(1000, this.windowMs - (now - oldest)), remaining: 0 };
+    }
+    this.timestamps.push(now);
+    return { allowed: true, retryAfterMs: 0, remaining: this.maxRequests - this.timestamps.length };
+  }
+}

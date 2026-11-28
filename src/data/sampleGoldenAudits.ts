@@ -53,8 +53,8 @@ export const SAMPLE_GOLDEN_AUDITS: Record<string, GoldenAuditRecord> = {
           originalExcerpt:
             'Client agrees to pay Contractor a total fixed fee of [MONEY_AMOUNT_1] USD. A 50% upfront deposit ([MONEY_AMOUNT_2] USD) is due within 7 days of execution',
           proposedRevision:
-            'Client agrees to pay Contractor a total fixed fee of [MONEY_AMOUNT_3] USD. A 50% upfront deposit is due within 7 days of execution',
-          rationale: 'Aligns the Master Agreement fee with the quoted amount in Schedule B.',
+            'Client agrees to pay Contractor a total fixed fee of [MONEY_AMOUNT_1] USD (and Schedule B shall be updated to [MONEY_AMOUNT_1] USD). A 50% upfront deposit ([MONEY_AMOUNT_2] USD) is due within 7 days of execution.',
+          rationale: 'Holds firm on the higher agreed fee in the Master Agreement and aligns Schedule B to match it.',
         },
       ],
     },
@@ -74,7 +74,7 @@ export const SAMPLE_GOLDEN_AUDITS: Record<string, GoldenAuditRecord> = {
         },
       ],
       readyToSendEmailSanitized:
-        "Dear [PERSON_NAME_1],\n\nWe have reviewed the Master Agreement and Schedule B ([ID_NUMBER_2]) for [PARTY_CONTRACTOR_1] and identified key discrepancies that require alignment prior to execution.\n\nFirst, total compensation differs between [MONEY_AMOUNT_1] in the Master Agreement and [MONEY_AMOUNT_3] in Schedule B, creating a variance of {{DIFF:[MONEY_AMOUNT_1]-[MONEY_AMOUNT_3]}}. Second, payment terms conflict between the 50% deposit ([MONEY_AMOUNT_2]) with Net-15 balance versus Schedule B's 100% Net-90 payment timeline.\n\nPlease confirm agreement on the [MONEY_AMOUNT_1] fee structure with the 50% upfront deposit. Additionally, we need to revise the pre-existing IP assignment, liability, and non-compete terms to standard commercial boundaries.\n\nBest regards,\n[PARTY_CLIENT_1]",
+        "Dear [PERSON_NAME_1],\n\nI am reviewing the Master Agreement and Schedule B ([ID_NUMBER_2]) and noticed two discrepancies we should align before I sign.\n\nFirst, the total fixed fee is listed as [MONEY_AMOUNT_1] in the Master Agreement but [MONEY_AMOUNT_3] in Schedule B — a difference of {{DIFF:[MONEY_AMOUNT_1]-[MONEY_AMOUNT_3]}}. Second, the Master Agreement sets a 50% upfront deposit ([MONEY_AMOUNT_2]) with a Net-15 balance, while Schedule B states 100% Net-90.\n\nCould you update Schedule B to match the agreed [MONEY_AMOUNT_1] total and the 50% deposit / Net-15 schedule? I would also like to narrow the pre-existing IP assignment, cap liability at fees paid, and remove the 36-month non-compete.\n\nBest regards,\n[PARTY_CONTRACTOR_1]",
     },
   },
 };

@@ -15,6 +15,7 @@ export type ActualInferenceSource = 'ON_DEVICE' | 'IN_CLOUD' | 'LOCAL_DETERMINIS
 export type ResultOriginBadge = 'cloud' | 'on_device' | 'local_rules' | 'cached_sample';
 
 export type NanoAvailabilityStatus =
+  | 'checking'
   | 'available'
   | 'downloadable'
   | 'downloading'
@@ -43,6 +44,12 @@ export interface RemoteHybridConfig {
   strictPiiBlockEnabled: boolean;
   /** Remote Config `routing_policy` (JSON), e.g. {"medical":"on_device_only"}: per-category data residency. */
   routingPolicy?: Partial<Record<string, 'on_device_only'>>;
+  /** Remote Config `use_server_prompt_template`: enable Firebase AI Logic server prompt templates (VB-035). */
+  useServerPromptTemplate?: boolean;
+  /** Remote Config `template_version`: e.g. 'v1' | 'v2' for instant rollback without redeploy (VB-160). */
+  templateVersion?: string;
+  /** Remote Config `demo_cache_only`: emergency switch to serve cached sample demos if cloud is down (VB-087). */
+  demoCacheOnly?: boolean;
   configSource: 'remote' | 'default';
   fetchedAt?: string;
 }
