@@ -1,0 +1,13 @@
+VeilBench
+Copyright 2026 VeilBench Contributors
+
+This product includes software developed under open-source licenses:
+
+- firebase (12.19.0) — Apache-2.0
+- pdfjs-dist — Apache-2.0
+- mammoth — BSD-2-Clause
+- react / react-dom — MIT
+- lucide-react — ISC
+
+Full license texts are available in each package's distribution under node_modules/.
+All sample contracts, invoices, medical labs, and identities in this repository are fictional.

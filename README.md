@@ -174,6 +174,9 @@ All 20 Nano runs reported `ON_DEVICE`, with 0 cloud calls. This measures exact-s
 - **Split-Knowledge Reasoning:** The cloud sees only tokens and coarse relations (`5–15%`); your browser computes the exact dollar/TWD gap locally.
 - **X-Ray / Inference Log:** The live drawer showing which model ran (`ON_DEVICE` vs `IN_CLOUD`), latency, and App Check status.
 - **SDK pin:** Tested and pinned on `firebase` `12.19.0` (web) and `firebase-ios-sdk` `12.19.3` (iOS) to preserve Firebase AI Logic hybrid APIs.
+- **Model naming (VB-161):** Throughout this repository, "Gemini Nano" refers to the **Chrome built-in model (Gemini Nano 4, flag: Gemma 4 for Built-in AI)**.
+- **Why not Chrome Translator / Summarizer APIs (VB-206)?** Those browser APIs bypass Firebase AI Logic; VeilBench intentionally routes all inference through `firebase/ai` to maintain strict hackathon compliance and unified telemetry.
+- **WWDC26 Apple Foundation Models note (VB-207):** Future iOS releases may adopt Dynamic Profiles and required tool-calling modes once SDK support stabilizes; current iOS builds stay pinned on `firebase-ios-sdk` `12.19.3`.
 - **Measured token footprint (VB-187):** A full two-document cross-check uses ~4,838 tokens on `gemini-3.5-flash-lite` (measured in X-Ray), fitting comfortably within the Spark free tier and sub-cent on paid Flash-Lite pricing (see [Firebase AI Logic pricing](https://firebase.google.com/docs/ai-logic/pricing)).
 
 ---
