@@ -5,7 +5,7 @@
 
 ## Before recording
 
-1. Chrome with Gemini Nano ready (header shows **Gemini Nano Ready**), live site, zoom 100%.
+1. Chrome with Gemini Nano ready (header shows **Gemini Nano Ready**), live site, zoom 100%. Record the real Nano path, not cloud-safe mode: judges without the Nano flags see cloud-safe mode themselves (DEVPOST testing instructions, Path A), so the video is where they see Path B. Keep the **Gemini Nano Ready** badge and one `ON_DEVICE` row of the Inference Log in frame at least once.
 2. X-Ray bar shows **App Check: Verified** and the Remote Config models.
 3. iPhone 18 Pro with VeilBench Pocket installed (screen recording on), if the iOS segment is used.
 4. A terminal window ready in the folder where downloads land.

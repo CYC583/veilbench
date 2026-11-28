@@ -80,9 +80,32 @@ Development started on 2026-11-25, inside the submission period (opened 2026-11-
 
 ## Testing instructions
 
-- No login and no keys needed. Open the live demo and press **Run the 30-second demo**.
-- Best experience: Chrome with Gemini Nano enabled (README → Enable Gemini Nano). Without Nano you will see **cloud-safe mode** and `IN_CLOUD` / `LOCAL_DETERMINISTIC` sources; this is the designed behavior.
-- Then open **Inspect Payload & Proof**: try **Try to leak**, download `veilbench-outbound.json`, and check the hash with `shasum -a 256`.
+About 3 minutes. No login, no keys, no setup. Path A works in any desktop Chrome and shows the whole product. Path B is optional and adds Gemini Nano on the device.
+
+### Path A: any desktop Chrome (about 1 minute)
+
+1. Open https://veilbench-hybrid-ai.web.app/
+2. Press **Run the 30-second demo**. A sample contract and a scanned quote load and the audit starts by itself.
+   - Expected: the decision card shows **$6,000 (12.5%)** as the money the two documents disagree on, the clauses to fix, and an email to send. In our single measured run without Nano (2026-11-26), the first verdict took 3.7 s and the cross-document audit 6.6 s.
+3. Press **Verify what left this device**. The Payload Inspector opens.
+   - Expected: names, amounts and dates appear only as tokens such as `[MONEY_AMOUNT_1]`. Contract terms such as 50% and Net-90 stay readable on purpose; the legend above the payload explains both groups.
+   - Optional check: press **Download payload**, run `shasum -a 256 veilbench-outbound-payload.txt`, and compare the digest with **Sanitized Outbound Hash (Cloud)** on screen. They are equal.
+4. Optional (30 seconds): in the same dialog press **Try to leak: un-redact one token**. Expected: Layer 3 blocks the request and nothing is sent.
+
+What you will see without Gemini Nano, and why it is correct:
+
+- A **Cloud-safe mode** note at the top. This is the designed fallback and not an error: masking runs on local rules, and the quick check runs in the cloud on tokens only. The Inference Log shows `IN_CLOUD` and `LOCAL_DETERMINISTIC` sources.
+- If a live cloud call fails (for example free-tier quota or an App Check rejection), the built-in sample shows a recorded real result with a **Cached demo result** badge and a Retry action. It is never shown for your own documents.
+
+### Path B: Gemini Nano on the device (optional)
+
+Needs desktop Chrome 148 or later and at least 22 GB of free disk space ([Chrome's requirements](https://developer.chrome.com/docs/ai/prompt-api)). We tested on Chrome 158 (macOS).
+
+1. `chrome://flags/#gemma4-for-built-in-ai` → **Enabled**
+2. `chrome://flags/#prompt-api-for-gemini-nano` → **Enabled**
+3. `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` → **Enabled**, then relaunch Chrome. The model downloads in the background (about 6 minutes in our test).
+
+Expected: the header shows **Gemini Nano Ready**, the Cloud-safe mode note is gone, and after **Run the 30-second demo** the first verdict is marked `ON_DEVICE`. It still runs with the network switched off. The video shows this path recorded on a real Chrome with Nano.
 
 ## Limitations
 
