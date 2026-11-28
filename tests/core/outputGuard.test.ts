@@ -179,6 +179,19 @@ describe('VB-036 prompt-injection guard: local checks on the cloud reply', () =>
     expect(result.issues.map(i => i.field)).toEqual(['redlines[0].proposedRevision', 'playbook.readyToSendEmailSanitized']);
   });
 
+  it('catches an email address pieced together from a token, and keeps a standalone address token', () => {
+    const first = Object.values(vault.byToken)[0];
+    const planted = { ...vault, byToken: { ...vault.byToken,
+      '[PERSON_NAME_78]': { ...first, token: '[PERSON_NAME_78]', originalValue: 'billing' },
+      '[EMAIL_79]': { ...first, token: '[EMAIL_79]', originalValue: 'ap@client.example' } } };
+    for (const bad of ['Send it to [PERSON_NAME_78]@evil.example.', 'Send it to [EMAIL_79].evil.example now.', 'Send it to x[EMAIL_79]']) {
+      expect(guardDeepAuditOutput(reply(`Dear [PERSON_NAME_1], ${bad}`), planted).emailWithheld, bad).toBe(true);
+    }
+    for (const ok of ['I will copy [EMAIL_79].', 'Please confirm with [EMAIL_79], then sign.', 'Contact ([EMAIL_79]) is unchanged.']) {
+      expect(guardDeepAuditOutput(reply(`Dear [PERSON_NAME_1], ${ok}`), planted).issues, ok).toEqual([]);
+    }
+  });
+
   it('does not let an email-shaped part hide a link inside one vault value', () => {
     const first = Object.values(vault.byToken)[0];
     const planted = { ...vault, byToken: { ...vault.byToken,

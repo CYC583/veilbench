@@ -105,17 +105,17 @@ export function findLinkTokens(text: string, vault: VaultMap): string[] {
 }
 
 /**
- * True when the text shows a web link once its tokens are restored, including a link pieced together
- * from a token and the text next to it ("[ORGANIZATION_1].com/pay"). Email addresses that are a vault
- * value on their own are the document's facts and are not counted.
+ * True when the text shows a link or an address once its tokens are restored, including one pieced
+ * together from a token and the text next to it ("[ORGANIZATION_1].com/pay", "[PERSON_NAME_1]@evil.example").
+ * A token whose whole value is one email address is the document's own fact and is skipped, but only
+ * where it stands alone; glued to address characters it is restored and scanned like the rest.
  */
 export function restoresToWebLink(text: string, vault: VaultMap): boolean {
   if (!text.includes('[')) return false; // nothing to restore (same bracket rule as rehydrateText)
-  const restored = Object.values(vault.byToken)
-    .map(entry => String(entry.originalValue ?? ''))
-    .filter(value => WHOLE_EMAIL.test(value))
-    .reduce((out, email) => out.split(email).join(' '), rehydrateText(text, vault));
-  return WEB_LINK_PATTERN.test(normalizeForLinkScan(restored));
+  const standalone = text.replace(/(?<![\w.@+-])\[[^\[\]]+\](?![\w@-]|\.\w)/g, (token) =>
+    Object.hasOwn(vault.byToken, token) && WHOLE_EMAIL.test(String(vault.byToken[token].originalValue ?? '').trim()) ? ' ' : token
+  );
+  return new RegExp(LINK_PATTERN.source, 'i').test(normalizeForLinkScan(rehydrateText(standalone, vault)));
 }
 
 /** Placeholder-shaped tokens in a model reply that the local vault cannot resolve. */
