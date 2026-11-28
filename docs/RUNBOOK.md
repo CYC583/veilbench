@@ -1,77 +1,20 @@
-# Runbook
+# VeilBench Judging-Window Incident Runbook (VB-085, VB-086, VB-157, VB-203)
 
-Short procedures for keeping the live site working. Site: https://veilbench-hybrid-ai.web.app/ ·
-Hosting site id: `veilbench-hybrid-ai`. The project stays on the free Spark plan: never enable billing
-to fix an incident. Findings and setting changes are logged in [`docs/ops/QUOTA_LOG.md`](./ops/QUOTA_LOG.md).
+> One-page decision table for keeping `https://veilbench-hybrid-ai.web.app/` healthy on the Spark free tier during judging (Dec 10–16, 2026).
 
-## 1. Check which build is live
+| Symptom | Where to check | Immediate action (no code deploy) | Verification |
+| :--- | :--- | :--- | :--- |
+| **Cloud 429 / Quota exhausted** | Firebase Console → AI Logic / Quotas; `docs/ops/QUOTA_CALENDAR.md` | Switch `cloud_model_name` in Remote Config to fallback (`gemini-3.5-flash-lite` ↔ `gemini-3.6-flash`) or enable cached-demo fallback | Open live URL in Incognito → run 30-second demo |
+| **App Check 403 / 24h throttle** | Firebase Console → App Check → Web app (`reCAPTCHA Enterprise`) | Verify domain `veilbench-hybrid-ai.web.app` is registered; confirm TTL ≥ 1h; if reCAPTCHA 10k/mo is near limit, pause all automated checks | Reload live URL → confirm Local Only auto-degradation or App Check Verified |
+| **Model deprecated / empty reply** | Firebase Console → Remote Config (version history) | Publish Remote Config parameter `cloud_model_name` with active Gemini Flash-Lite model ID | Run 1 manual smoke check after 16:00 Taipei |
+| **Bad Hosting deploy** | Firebase Console → Hosting → Release history | Click **Rollback** on the previous verified release (or checkout previous good SHA and run `npm run build && firebase deploy --only hosting --project petmemo-b0379`) | Run `npm run check:live` |
+| **Firestore daily write spike** | Firebase Console → Firestore → Usage | Confirm opt-in cloud history is OFF by default (`VB-059`); `firestore.rules` enforces 12-excerpt / 1500-char caps (`VB-110`) | Confirm reads < 50k/day, writes < 20k/day |
 
+## Emergency CLI Commands (Spark-safe, always `--only`)
 ```bash
+# Verify live bundle matches local commit
 npm run check:live
+
+# Roll back Hosting from a known-good commit
+npm run build && firebase deploy --only hosting --project petmemo-b0379
 ```
-
-It prints the build id in the live bundle (`<commit>-<UTC time>`) and fails if the outbound envelope
-marker is missing. Run it after every deploy and after every rollback.
-
-## 2. Roll back Hosting
-
-Use this when a deploy breaks the live site.
-
-**Console (fastest, no build needed).**
-1. Firebase Console → Hosting.
-2. In **Release history**, find the last release that worked.
-3. Open the menu on that row → **Roll back**.
-4. Run `npm run check:live`; the build id must be the older one.
-5. Open the site, press **Run the 30-second demo**, and confirm the decision card appears.
-
-**Command line.** The Firebase CLI has no rollback command. Deploy the last good commit again:
-
-```bash
-git switch --detach <last-good-commit>
-```
-
-```bash
-npm ci && npm run build
-```
-
-```bash
-firebase deploy --only hosting
-```
-
-The build needs the production `.env.local` (never committed). Without it the site deploys with no
-Firebase configuration and shows the local preview mode only. `firebase hosting:clone
-SOURCE_SITE_ID:@VERSION_ID TARGET_SITE_ID:live` also re-releases an older version, if you have its
-version id from the Console.
-
-## 3. Switch the cloud model in an emergency
-
-The model chain is read from Remote Config, so no deploy is needed. Use this when a model is retired,
-redirected or out of quota. On 2026-12-01 Google redirects `gemini-2.5` models; this project does not
-use them (checked 2026-11-28, see the log).
-
-| Parameter | Purpose | Value on 2026-11-28 |
-| :-- | :-- | :-- |
-| `cloud_model_name` | First model tried | `gemini-3.5-flash-lite` |
-| `cloud_model_fallbacks` | JSON list tried next, in order | `["gemini-3.6-flash"]` |
-| `cloud_fallback_model_name` | Older single fallback, kept in step | `gemini-3.6-flash` |
-
-1. Save the current template first: `firebase remoteconfig:get -o rc-backup.json` (keep the file out of git).
-2. Firebase Console → Remote Config → edit `cloud_model_name` (and the fallbacks if needed) → **Publish changes**.
-3. Reload the live site. The bottom bar shows the model names in use; run the demo once.
-4. To undo: Remote Config → **Change history** → pick the previous version → **Roll back**, or
-   `firebase remoteconfig:rollback --version-number <n>`.
-
-Only model names that Firebase AI Logic serves on the free plan may be used.
-
-## 4. Daily usage check during judging
-
-The free plan sends no alerts, so usage is looked at by hand. Quotas reset around midnight Pacific time.
-
-- **Firestore** (50,000 reads, 20,000 writes, 20,000 deletes per day): Firebase Console → Firestore → Usage.
-- **reCAPTCHA Enterprise** (10,000 assessments per month, shared by every visitor and every test):
-  Google Cloud Console → Security → reCAPTCHA → the site key → Metrics.
-- **Gemini requests**: Firebase Console → AI Logic → the monitoring tab, once AI monitoring is on.
-
-If a quota is spent, the app keeps working in a reduced way: masking, the Layer 3 check and the exact
-gap run on the device, and the built-in samples show a recorded result with a **Cached demo result**
-badge when the live cloud call fails.
