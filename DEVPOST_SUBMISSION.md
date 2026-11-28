@@ -92,6 +92,11 @@ React 19, TypeScript, Vite, Tailwind v4 on the web; SwiftUI on iOS. The privacy 
 
 Treat the on-device/cloud boundary as a product decision, not a setting. Once the cloud only sees relations, the device has to own the facts, the math and the final decision, and the user needs a way to check what crossed the boundary.
 
+## Who benefits & localization (VB-188 / VB-189)
+
+- **Zero-friction access:** No account signup, no API keys, Spark free-tier compatible, and Stage 2 works offline on Gemini Nano.
+- **Bilingual & Taiwan freelancers:** Built in Taiwan with full Traditional Chinese (繁體中文) support — including 甲方／乙方 party rules, 新臺幣 amounts, ROC dates (民國年), Taiwan IDs/UBN (統一編號), and Big5 legacy text file decoding so independent contractors can check local quotes and contracts safely.
+
 ## What's next
 
 Multi-page PDF extraction on-device, organization policy packs through Remote Config, and signed receipts per audit.

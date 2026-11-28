@@ -174,6 +174,7 @@ All 20 Nano runs reported `ON_DEVICE`, with 0 cloud calls. This measures exact-s
 - **Split-Knowledge Reasoning:** The cloud sees only tokens and coarse relations (`5–15%`); your browser computes the exact dollar/TWD gap locally.
 - **X-Ray / Inference Log:** The live drawer showing which model ran (`ON_DEVICE` vs `IN_CLOUD`), latency, and App Check status.
 - **SDK pin:** Tested and pinned on `firebase` `12.19.0` (web) and `firebase-ios-sdk` `12.19.3` (iOS) to preserve Firebase AI Logic hybrid APIs.
+- **Measured token footprint (VB-187):** A full two-document cross-check uses ~4,838 tokens on `gemini-3.5-flash-lite` (measured in X-Ray), fitting comfortably within the Spark free tier and sub-cent on paid Flash-Lite pricing (see [Firebase AI Logic pricing](https://firebase.google.com/docs/ai-logic/pricing)).
 
 ---
 
