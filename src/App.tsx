@@ -383,6 +383,8 @@ export function App() {
         vault={state.vault}
         remoteConfig={state.remoteConfig}
         appCheckStatus={state.appCheckStatus}
+        hasLiveCloudFailure={Boolean(state.cloudFailure)}
+        onRetryAppCheck={actions.retryAppCheck}
         lastFirestorePayload={state.lastFirestorePayload}
         firestoreSync={state.firestoreSync}
         onRefetchRemoteConfig={actions.refetchRemoteConfig}

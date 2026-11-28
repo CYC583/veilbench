@@ -1181,6 +1181,12 @@ export function useWorkbenchStore() {
     setCloudFailure(null);
   }, [activeSamplePackId, logCacheUse]);
 
+  const retryAppCheck = useCallback(async () => {
+    const status = await verifyAppCheckToken();
+    setAppCheckStatus(status);
+    return status;
+  }, []);
+
   const hasCachedSample = Boolean(activeSamplePackId && SAMPLE_GOLDEN_AUDITS[activeSamplePackId]);
 
   return {
@@ -1229,6 +1235,7 @@ export function useWorkbenchStore() {
       setIsHistoryOpen,
       dismissError: () => setErrorBanner(null),
       retryCloudAction,
+      retryAppCheck,
       applyCachedSample,
       refetchRemoteConfig,
       dismissCloudFailure: () => setCloudFailure(null),
