@@ -1,0 +1,3 @@
+Contact: https://github.com/CYC583/veilbench/security
+Policy: https://github.com/CYC583/veilbench/blob/main/SECURITY.md
+Preferred-Languages: en, zh-Hant

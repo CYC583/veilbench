@@ -1,6 +1,7 @@
 import { ArrowRight, Cloud, Cpu, PlayCircle } from 'lucide-react';
 import type { SupportedLocale } from '../types/audit';
 import { UI, translator } from '../i18n/ui';
+import { SplitKnowledgeWalkthrough } from './SplitKnowledgeWalkthrough';
 
 export interface HeroIntroProps {
   locale: SupportedLocale;
@@ -67,7 +68,37 @@ export function HeroIntro({ locale, disabled, onRunDemo, onTryOwn }: HeroIntroPr
           </li>
         ))}
       </ol>
-      <p className="mt-3 text-[11.5px] text-[#5C626E]">
+
+      {/* VB-063 / VB-064: Visual Split-Knowledge preview & measured evidence strip */}
+      <div className="mt-4 grid gap-2 rounded-md border border-[#E2E5EA] bg-[#F8F9FA] p-3 sm:grid-cols-3" data-testid="hero-evidence-strip">
+        <div className="rounded border border-[#E2E5EA] bg-[#FFFFFF] px-3 py-2">
+          <div className="font-mono text-[11px] font-semibold text-[#0F766E]">0 raw names / amounts</div>
+          <div className="mt-0.5 text-[12px] text-[#5C626E]">{t(UI.hero.evidenceZeroSub)}</div>
+        </div>
+        <div className="rounded border border-[#E2E5EA] bg-[#FFFFFF] px-3 py-2">
+          <div className="font-mono text-[11px] font-semibold text-[#0F766E]">44 / 50 (Nano) · 35 / 50 (rules)</div>
+          <div className="mt-0.5 text-[12px] text-[#5C626E]">{t(UI.hero.evidenceBenchSub)}</div>
+        </div>
+        <div className="rounded border border-[#E2E5EA] bg-[#FFFFFF] px-3 py-2">
+          <div className="font-mono text-[11px] font-semibold text-[#1D4ED8]">$48k → [MONEY_1] → $6,000 gap</div>
+          <div className="mt-0.5 text-[12px] text-[#5C626E]">{t(UI.hero.evidenceMathSub)}</div>
+        </div>
+      </div>
+
+      {/* VB-186: Interactive 4-step Split-Knowledge walkthrough */}
+      <SplitKnowledgeWalkthrough locale={locale} />
+
+      {/* VB-069: Honest limits disclosure */}
+      <details className="mt-3 rounded-md border border-[#E2E5EA] bg-[#FFFFFF] px-3 py-2 text-[12px] text-[#3B414B]">
+        <summary className="cursor-pointer font-medium text-[#141518]">
+          {t(UI.hero.limitsSummary)}
+        </summary>
+        <p className="mt-1.5 leading-relaxed text-[#5C626E]">
+          {t(UI.hero.limitsBody)}
+        </p>
+      </details>
+
+      <p className="mt-3 text-[12px] text-[#5C626E]">
         {t(UI.hero.disclaimer)}
       </p>
     </section>
