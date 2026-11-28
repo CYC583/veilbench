@@ -69,3 +69,8 @@ xcodebuild -project VeilBenchPocket.xcodeproj -scheme VeilBenchPocket \
 ### Demo launch arguments (for recording and screenshots)
 
 `-demoSample YES` loads the sample, `-demoRun YES` runs Stage 1 and Layer 3, `-demoCloud YES` presses "Send tokens to Gemini", `-demoRestored YES` switches to restored values, and `-demoScroll stage1|layer3|cloud|log` scrolls to a section.
+
+### iOS 26.4+ & Accessibility Notes (VB-200, VB-201, VB-202)
+- **Token-aware chunking (VB-200):** Current `TextChunker` uses fixed character windows to stay compatible with iOS 26.0; on iOS 26.4+, Foundation Models token-counting APIs can replace fixed chunking dynamically.
+- **Camera scan → Vision OCR (VB-201):** Planned on-device Vision `VNRecognizeTextRequest` / WWDC26 OCRTool pipeline feeds recognized text directly into Stage 1 before any cloud call.
+- **Accessibility (VB-202):** SwiftUI views use standard system font styles (Dynamic Type) and should be audited with Xcode Accessibility Inspector on a real device before any App Store / TestFlight release.

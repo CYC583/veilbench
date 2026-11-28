@@ -10,6 +10,12 @@ struct OnDeviceEntities {
   var organizations: [String]
   @Guide(description: "Postal street addresses copied exactly as written. Empty if none.")
   var addresses: [String]
+  @Guide(description: "Monetary amounts copied exactly as written (e.g. $48,000 or NT$480,000). Empty if none.")
+  var moneyAmounts: [String]
+  @Guide(description: "Specific calendar dates copied exactly as written. Empty if none.")
+  var dates: [String]
+  @Guide(description: "Government, tax, medical, or account identifiers copied exactly as written. Empty if none.")
+  var identifiers: [String]
 }
 
 struct OnDeviceOutcome: Sendable {
@@ -79,6 +85,9 @@ enum OnDeviceExtractor {
         candidates += e.personNames.map { PIICandidate(value: $0, role: .personName, layer: .onDevice) }
         candidates += e.organizations.map { PIICandidate(value: $0, role: .organization, layer: .onDevice) }
         candidates += e.addresses.map { PIICandidate(value: $0, role: .address, layer: .onDevice) }
+        candidates += e.moneyAmounts.map { PIICandidate(value: $0, role: .moneyAmount, layer: .onDevice) }
+        candidates += e.dates.map { PIICandidate(value: $0, role: .sensitiveDate, layer: .onDevice) }
+        candidates += e.identifiers.map { PIICandidate(value: $0, role: .idNumber, layer: .onDevice) }
       } catch {
         return OnDeviceOutcome(status: .failed(shortReason(error)), candidates: [], modelVersion: version,
                                chunks: chunks.count, latencyMs: elapsed())
