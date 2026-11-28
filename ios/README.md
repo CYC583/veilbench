@@ -40,7 +40,7 @@ The pure logic in `VeilBenchPocket/Core/` has no Firebase or AI imports, and XCT
 
 ## SDK version pin
 
-`firebase-ios-sdk` is pinned to **exactly 12.19.3**. Pocket uses the `GenerativeModelSession`, `.systemModel()` and `.hybridModel` APIs, which exist only in 12.13.0–12.19.3. Firebase iOS SDK 13.0.0 removed them. Do not bump the version without porting `AI/`.
+`firebase-ios-sdk` is pinned to **exactly 12.19.3**. Pocket uses `GenerativeModelSession`, `.systemModel()` (Stage 1 on-device), and `.geminiModel(name:)` (Stage 4 cloud on tokens only) — stage-by-stage routing without `.hybridModel`. Firebase iOS SDK 13.0.0 removed `GenerativeModelSession` / `.systemModel()`. Do not bump the version without porting `AI/`.
 
 ## Run
 

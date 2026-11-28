@@ -18,12 +18,13 @@
 | Stage 4 · Deep Cross-Doc Audit | Cloud Gemini (`PREFER_IN_CLOUD`) | Cloud (tokens & relations only) | Long-context multi-document clause reasoning exceeds on-device capacity |
 | Stage 5 · Exact Gap & Verdict | Deterministic local math (`{{DIFF}}`) | On-device | Exact dollar/TWD subtraction & rehydration stay strictly inside the local vault |
 
-### Screenshots to attach on Devpost
-- [[YC-FILL: Screenshot 1 — Decision Card showing "$6,000 (12.5%)" and clauses to fix]]
-- [[YC-FILL: Screenshot 2 — Payload Inspector showing tokens, legend, and matching SHA-256]]
-- [[YC-FILL: Screenshot 3 — X-Ray bar / Inference Log showing ON_DEVICE + IN_CLOUD + App Check]]
-- [[YC-FILL: Screenshot 4 — Offline Local-Only triage completing without network]]
-- [[YC-FILL: Screenshot 5 — VeilBench Pocket on iPhone (optional; omit if no real-device recording)]]
+<!-- Screenshots to attach on Devpost UI (upload 5 images):
+  1. Decision Card showing "$6,000 (12.5%)" and clauses to fix
+  2. Payload Inspector showing tokens, legend, and matching SHA-256
+  3. X-Ray bar / Inference Log showing ON_DEVICE + IN_CLOUD + App Check
+  4. Offline Local-Only triage completing without network
+  5. VeilBench Pocket on iPhone (optional; omit if no real-device recording)
+-->
 
 ## The decision
 

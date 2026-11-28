@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # VB-098: Pin firebase to 12.19.x; do not bump to 13.x before hackathon judging completes.
+      - dependency-name: "firebase"
+        update-types: ["version-update:semver-major"]

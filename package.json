@@ -11,12 +11,13 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "verify": "npm run typecheck && npm test && npm run build",
     "check:live": "bash scripts/check-live-bundle.sh"
   },
   "dependencies": {
-    "firebase": "^12.5.0",
+    "firebase": "12.19.0",
     "lucide-react": "^0.511.0",
     "mammoth": "^1.13.0",
     "pdfjs-dist": "^6.5.438",

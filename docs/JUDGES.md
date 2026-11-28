@@ -9,6 +9,16 @@
 
 ---
 
+## Compliance Audit — "All Inference via Firebase AI Logic" (VB-025)
+
+- **0 direct third-party AI SDKs** (`@google/genai`, `@google/generative-ai`, `openai`, `@anthropic-ai/sdk`) in `package.json` or `src/`.
+- **0 direct `LanguageModel.create` / `.prompt(` / `.promptStreaming(` calls** in `src/`. The only `window.LanguageModel` touch is `.availability()` in `src/services/aiLogicService.ts` to show Nano setup instructions.
+- **0 direct `generativelanguage.googleapis.com` `fetch()` calls** in `src/`.
+- Enforced automatically on every commit by [`tests/core/aiLogicOnly.test.ts`](../tests/core/aiLogicOnly.test.ts).
+- Note: `bench/nano.html` and `bench/ablation.mjs` are **offline evaluation harnesses outside `src/`** and are never bundled into the production application.
+
+---
+
 ## Criterion 1 — Technological Implementation
 
 | Claim | Code / Evidence | Automated Test |
