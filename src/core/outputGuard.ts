@@ -112,8 +112,12 @@ export function findLinkTokens(text: string, vault: VaultMap): string[] {
  */
 export function restoresToWebLink(text: string, vault: VaultMap): boolean {
   if (!text.includes('[')) return false; // nothing to restore (same bracket rule as rehydrateText)
-  const standalone = text.replace(/(?<![\w.@+-])\[[^\[\]]+\](?![\w@-]|\.\w)/g, (token) =>
-    Object.hasOwn(vault.byToken, token) && WHOLE_EMAIL.test(String(vault.byToken[token].originalValue ?? '').trim()) ? ' ' : token
+  // Normalize first, so a full-width dot or "(dot)" next to a token cannot make it look detached.
+  // An address token counts as standing alone only between whitespace, plain punctuation or the ends.
+  const standalone = normalizeForLinkScan(text).replace(
+    /(?<=^|[\s(])\[[^\[\]]+\](?=$|[\s,;:!?)]|\.(?:\s|$))/g,
+    (token) =>
+      Object.hasOwn(vault.byToken, token) && WHOLE_EMAIL.test(String(vault.byToken[token].originalValue ?? '').trim()) ? ' ' : token
   );
   return new RegExp(LINK_PATTERN.source, 'i').test(normalizeForLinkScan(rehydrateText(standalone, vault)));
 }

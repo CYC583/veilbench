@@ -184,7 +184,7 @@ describe('VB-036 prompt-injection guard: local checks on the cloud reply', () =>
     const planted = { ...vault, byToken: { ...vault.byToken,
       '[PERSON_NAME_78]': { ...first, token: '[PERSON_NAME_78]', originalValue: 'billing' },
       '[EMAIL_79]': { ...first, token: '[EMAIL_79]', originalValue: 'ap@client.example' } } };
-    for (const bad of ['Send it to [PERSON_NAME_78]@evil.example.', 'Send it to [EMAIL_79].evil.example now.', 'Send it to x[EMAIL_79]']) {
+    for (const bad of ['Send it to [PERSON_NAME_78]@evil.example.', 'Send it to [EMAIL_79].evil.example now.', 'Send it to x[EMAIL_79]', 'Send it to [EMAIL_79] (dot) evil (dot) zone', 'Send it to [EMAIL_79]\uFF0Eevil\uFF0Ezone', 'Send it to [EMAIL_79]\u200B.evil.zone']) {
       expect(guardDeepAuditOutput(reply(`Dear [PERSON_NAME_1], ${bad}`), planted).emailWithheld, bad).toBe(true);
     }
     for (const ok of ['I will copy [EMAIL_79].', 'Please confirm with [EMAIL_79], then sign.', 'Contact ([EMAIL_79]) is unchanged.']) {
