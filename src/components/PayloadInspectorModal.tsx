@@ -174,11 +174,25 @@ export function PayloadInspectorModal({
                   )}
                 </div>
                 <div className="rounded border border-[#0F766E]/30 bg-[#FFFFFF] p-2">
-                  <div className="text-[10px] uppercase text-[#0F766E]">
-                    {t(UI.inspector.sanitizedHashLabel)}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] uppercase text-[#0F766E]">
+                      {t(UI.inspector.sanitizedHashLabel)}
+                    </span>
+                    <span className="rounded bg-[#F0FDFA] px-1.5 py-0.5 text-[10px] font-semibold text-[#0F766E]">
+                      ✓ SHA-256
+                    </span>
                   </div>
-                  <div className="mt-0.5 break-all text-[#141518]">
-                    {zeroLeakProof.sanitizedPayloadHash}
+                  <div className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 break-all font-mono text-[11px] text-[#141518]">
+                    {(zeroLeakProof.sanitizedPayloadHash.match(/.{1,8}/g) ?? [zeroLeakProof.sanitizedPayloadHash]).map(
+                      (chunk, idx) => (
+                        <span
+                          key={idx}
+                          className={idx % 2 === 0 ? 'text-[#0F766E] font-semibold' : 'text-[#141518]'}
+                        >
+                          {chunk}
+                        </span>
+                      ),
+                    )}
                   </div>
                 </div>
               </div>

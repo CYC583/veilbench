@@ -154,6 +154,19 @@ All 20 Nano runs reported `ON_DEVICE`, with 0 cloud calls. This measures exact-s
 
 ---
 
+## FAQ — Why Not Just Redact? (VB-149)
+
+1. **If you mask the numbers, how can the cloud still catch a $6,000 gap?**
+   Plain redaction blinds the cloud (`[MONEY_AMOUNT_1]` vs `[MONEY_AMOUNT_3]`). VeilBench's **Split-Knowledge Reasoning** sends coarse, value-free relations (`[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3], 5–15%`) so Cloud Gemini can spot contradictions and emit `{{DIFF:[MONEY_AMOUNT_1]-[MONEY_AMOUNT_3]}}`, while your browser computes the exact `$6,000 (12.5%)` locally.
+2. **What if the detectors miss something?**
+   Detection is defense-in-depth, never perfection (measured at **35/50** rules-only and **44/50** with on-device Gemini Nano in [`docs/BENCHMARK.md`](./docs/BENCHMARK.md)). That is why Layer 3 verifies all enabled vault entries, the **Residual Risk Panel** highlights remaining numbers/capitalized phrases, you can add any custom term with one click, and the **Payload Inspector** lets you hash and verify every outbound byte before sending.
+3. **Why not run 100% offline on Gemini Nano?**
+   On-device models have small context windows and hardware requirements (Chrome 148+, ≥22 GB free disk). Multi-document cross-clause reasoning and negotiation redlines benefit from Cloud Gemini, while raw PII never needs to leave the device.
+4. **Was AI used during development? (VB-150)**
+   Yes — AI coding assistants (Google Antigravity, OpenAI Codex, Anthropic Claude) assisted with implementation and tests; all architecture, privacy boundaries, threat modeling, and verification decisions were directed and verified by the author. All runtime AI inference uses Firebase AI Logic exclusively.
+
+---
+
 ## Plain-English Glossary (VB-071)
 
 - **Airlock:** The local masking step that replaces names, amounts, dates, and IDs with tokens before any cloud call.
