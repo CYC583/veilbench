@@ -3,6 +3,7 @@
  * orchestration, and these stay easy to read and test.
  */
 import type { DeepAuditResult, WorkbenchDocument } from '../types/audit';
+import type { TelemetryEvent } from '../types/hybrid';
 import type { PiiEntity, VaultMap } from '../types/privacy';
 import {
   buildDeepAuditPrompt,
@@ -68,6 +69,24 @@ export function fillFromGolden(base: DeepAuditResult | null, golden: GoldenAudit
     playbookModel: golden.playbookModel,
   };
   return result;
+}
+
+/** The Inference Log entry when the local output guard changed or withheld part of a cloud reply. */
+export function outputGuardEvent(docs: WorkbenchDocument[], payloadChars: number, note: string): TelemetryEvent {
+  return {
+    id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: new Date().toISOString(),
+    task: docs.length > 1 ? 'cross_doc_contradiction' : 'deep_redline_audit',
+    requestedMode: 'prefer_in_cloud',
+    actualSource: 'LOCAL_DETERMINISTIC',
+    latencyMs: 0,
+    inputChars: payloadChars,
+    piiInterceptedCount: 0,
+    status: 'blocked',
+    errorKind: 'output_guard',
+    appCheckStatus: 'offline_bypass',
+    note,
+  };
 }
 
 export function makeSessionId(): string {
