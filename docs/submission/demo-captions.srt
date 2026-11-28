@@ -1,0 +1,62 @@
+1
+00:00:00,000 --> 00:00:05,000
+Before you sign a client contract, this is what you need to see:
+a $6,000 gap hiding between the contract and the quote.
+
+2
+00:00:05,000 --> 00:00:15,000
+$6,000 hidden across two documents —
+but you can't paste confidential client contracts into a public chatbot.
+VeilBench splits the work between your device and the cloud.
+
+3
+00:00:15,000 --> 00:00:24,000
+Your device masks every name, amount, and date with Gemini Nano and local rules,
+sending only coarse relationships to Cloud Gemini.
+Your browser computes the exact $6,000 gap locally.
+
+4
+00:00:24,000 --> 00:00:30,000
+You don't have to trust us.
+Every outbound byte is hashed with SHA-256 — verify it yourself.
+
+5
+00:00:30,000 --> 00:00:42,000
+On the left, Chrome DevTools Network shows the real Firebase AI Logic request:
+tokens and relationships only.
+On the right, X-Ray logs both ON_DEVICE Nano and IN_CLOUD Gemini.
+
+6
+00:00:42,000 --> 00:00:52,000
+Local-first, cloud when it helps.
+Switch off the network: the on-device first verdict still completes locally.
+Reconnect, and Cloud Gemini upgrades the decision in place.
+
+7
+00:00:52,000 --> 00:01:05,000
+If anything private is still exposed,
+the Layer 3 circuit breaker blocks the request before a single byte leaves.
+
+8
+00:01:05,000 --> 00:01:18,000
+Every cross-origin request is recorded in the egress ledger,
+and cloud history is off by default.
+
+9
+00:01:18,000 --> 00:01:48,000
+The same privacy airlock runs on iPhone in VeilBench Pocket,
+using Apple Foundation Models and Gemini through Firebase AI Logic.
+
+10
+00:01:48,000 --> 00:02:00,000
+Our public leak benchmark runs in CI on every commit:
+44 of 50 sensitive values caught with on-device Gemini Nano and zero cloud calls.
+
+11
+00:02:00,000 --> 00:02:20,000
+Firebase Remote Config swaps models and routing policies live,
+and App Check protects every cloud AI Logic call.
+
+12
+00:02:35,000 --> 00:02:45,000
+VeilBench. Catch the gap before you sign.

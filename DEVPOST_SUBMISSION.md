@@ -1,8 +1,29 @@
 # VeilBench: Catch the $6,000 Before You Sign
 
-> **Tagline (≤ 200 chars):** Hybrid AI that cross-checks your contract and quote. The cloud reasons on relationships only, your device computes the exact gap, and every byte that left is verifiable.
+> **Tagline (≤ 200 chars):** Leak-checked Hybrid AI that cross-checks your contract and quote. Names, amounts and dates stay on-device; the cloud reasons on relationships only; every outbound byte is verifiable.
 
 <!-- Not for Devpost: search this file for "YC-FILL" and resolve every marker before pasting. Only measured or sourced numbers may be added. -->
+
+## At a glance (3-sentence summary)
+
+1. **The problem:** Freelancers and small studios sign contracts and quotes without a lawyer — losing thousands to fee mismatches and one-sided clauses — yet cannot paste confidential client documents into a public chatbot.
+2. **The hybrid solution:** VeilBench uses **Split-Knowledge Reasoning** via Firebase AI Logic: on-device Gemini Nano (`ONLY_ON_DEVICE`) and deterministic rules mask every name, amount, and date and emit coarse relations (`[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3]`, `5–15%`); Cloud Gemini (`PREFER_IN_CLOUD`) audits clauses over tokens only; and your browser computes the exact **$6,000 (12.5%)** gap locally.
+3. **The proof:** On our public 20-document / 50-entity leak benchmark (`docs/BENCHMARK.md`), on-device Nano + rules caught **44/50** sensitive values with **0 cloud calls** (vs 35/50 rules-only), and every outbound byte is SHA-256 verifiable in `veilbench-outbound.json`.
+
+| Stage | Model | Where it runs | Why it cannot run in the cloud / on-device alone |
+| :--- | :--- | :--- | :--- |
+| Stage 1 · PII & Scan Masking | Gemini Nano (`ONLY_ON_DEVICE`) + local rules | On-device (browser / iPhone) | Raw names, amounts, dates, and scan pixels must never leave the device |
+| Stage 2 · Rapid Triage | Gemini Nano (`PREFER_ON_DEVICE`) | On-device first (works offline) | Instant first verdict without waiting for or requiring network access |
+| Stage 3 · Pre-Flight Gate | Deterministic Layer 3 + Residual Risk Scan | On-device | Fail-closed verification & SHA-256 receipt before any byte leaves |
+| Stage 4 · Deep Cross-Doc Audit | Cloud Gemini (`PREFER_IN_CLOUD`) | Cloud (tokens & relations only) | Long-context multi-document clause reasoning exceeds on-device capacity |
+| Stage 5 · Exact Gap & Verdict | Deterministic local math (`{{DIFF}}`) | On-device | Exact dollar/TWD subtraction & rehydration stay strictly inside the local vault |
+
+### Screenshots to attach on Devpost
+- [[YC-FILL: Screenshot 1 — Decision Card showing "$6,000 (12.5%)" and clauses to fix]]
+- [[YC-FILL: Screenshot 2 — Payload Inspector showing tokens, legend, and matching SHA-256]]
+- [[YC-FILL: Screenshot 3 — X-Ray bar / Inference Log showing ON_DEVICE + IN_CLOUD + App Check]]
+- [[YC-FILL: Screenshot 4 — Offline Local-Only triage completing without network]]
+- [[YC-FILL: Screenshot 5 — VeilBench Pocket on iPhone (optional; omit if no real-device recording)]]
 
 ## The decision
 
