@@ -36,6 +36,20 @@ test('an unlisted field rejects an otherwise valid write', async () => {
   const id = 'extra';
   await assertFails(setDoc(ref('owner', id), { ...session(id), rawTxt: 'synthetic' }));
 });
+test('VB-110: rejects oversized sanitizedExcerpts and bloated triage/deepAudit maps', async () => {
+  await assertFails(setDoc(ref('owner', 'big-str'), {
+    ...session('big-str'),
+    sanitizedExcerpts: ['x'.repeat(1501)],
+  }));
+  await assertFails(setDoc(ref('owner', 'big-obj'), {
+    ...session('big-obj'),
+    sanitizedExcerpts: [{ id: 'd1', title: 'Doc', sanitizedText: 'x'.repeat(1501) }],
+  }));
+  const tooManyKeys = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`k${i}`, i]));
+  await assertFails(setDoc(ref('owner', 'big-triage'), { ...session('big-triage'), triage: tooManyKeys }));
+  const tooManyDeepKeys = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`k${i}`, i]));
+  await assertFails(setDoc(ref('owner', 'big-deep'), { ...session('big-deep'), deepAudit: tooManyDeepKeys }));
+});
 
 const relay = () => ({
   createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 60_000),

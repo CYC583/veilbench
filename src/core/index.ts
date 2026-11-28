@@ -1,7 +1,8 @@
 export * from './hybridRouter';
 export {
-  applyRedactionWithToggles, createEmptyVault, findAliases, parseNanoEntitiesDefensive, redactWithVault, rehydrateText,
-  runLocalAirlock, scanContextualPii, scanDeterministicPii,
+  applyRedactionWithToggles, createEmptyVault, findAliases, normalizeForDetection, parseNanoEntitiesDefensive,
+  redactWithVault, rehydrateText, runLocalAirlock, scanContextualPii, scanDeterministicPii, scanUrlPii,
+  unresolvedTokens,
 } from './piiShield';
 export * from './preFlightGuard';
 export * from './proofGenerator';

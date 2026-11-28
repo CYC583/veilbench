@@ -4,7 +4,7 @@
  */
 import type { DeepAuditResult, WorkbenchDocument } from '../types/audit';
 import type { TelemetryEvent } from '../types/hybrid';
-import type { PiiEntity, VaultMap } from '../types/privacy';
+import type { BoundingBoxNormalized, ImageRedactionRegion, PiiEntity, VaultMap } from '../types/privacy';
 import {
   buildDeepAuditPrompt,
   formatVaultRelations,
@@ -122,6 +122,43 @@ export async function burnImageForEntities(
   } catch {
     return undefined;
   }
+}
+
+export interface RedactionCoverageSummary {
+  regionCount: number;
+  /** Fraction of total image area covered by redaction boxes (0–100, clamped). */
+  imageAreaPct: number;
+  /** Fraction of OCR-detected sensitive regions overlapped by at least 50% (0–100), or null if no OCR regions. */
+  ocrCoveredPct: number | null;
+}
+
+function overlapArea(a: BoundingBoxNormalized, b: BoundingBoxNormalized): number {
+  const xOverlap = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
+  const yOverlap = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+  return xOverlap * yOverlap;
+}
+
+/**
+ * Computes pixel-burn coverage statistics before sending an image to the cloud (VB-175).
+ * When OCR boxes are provided, verifies what percentage of detected sensitive text blocks are covered.
+ */
+export function computeRedactionCoverage(
+  regions: readonly ImageRedactionRegion[],
+  ocrSensitiveRegions?: readonly ImageRedactionRegion[],
+): RedactionCoverageSummary {
+  const area = regions.reduce((sum, r) => sum + Math.max(0, r.bbox.width) * Math.max(0, r.bbox.height), 0);
+  const imageAreaPct = Math.min(100, Math.round(area * 1000) / 10);
+  if (!ocrSensitiveRegions || ocrSensitiveRegions.length === 0) {
+    return { regionCount: regions.length, imageAreaPct, ocrCoveredPct: null };
+  }
+  let covered = 0;
+  for (const ocr of ocrSensitiveRegions) {
+    const ocrArea = Math.max(1e-9, ocr.bbox.width * ocr.bbox.height);
+    const maxCov = regions.reduce((best, r) => Math.max(best, overlapArea(r.bbox, ocr.bbox) / ocrArea), 0);
+    if (maxCov >= 0.5) covered += 1;
+  }
+  const ocrCoveredPct = Math.round((covered / ocrSensitiveRegions.length) * 100);
+  return { regionCount: regions.length, imageAreaPct, ocrCoveredPct };
 }
 
 export function collectDisabledTokens(entitiesByDoc: Record<string, PiiEntity[]>): Set<string> {

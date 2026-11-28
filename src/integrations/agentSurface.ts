@@ -89,13 +89,20 @@ function getModelContext(): ModelContextLike | null {
   return mc && typeof mc.registerTool === 'function' ? mc : null;
 }
 
+interface ModelContextClientLike {
+  requestUserInteraction?: <T>(fn: () => Promise<T> | T) => Promise<T>;
+}
+
 /**
  * Registers the WebMCP tools when the browser supports them (Chrome origin trial). Returns an
  * unregister function; a no-op where WebMCP is unavailable.
+ * VB-116: requires explicit user confirmation before adding external agent text and returns only
+ * summary statistics (never full tokenizedText) to limit prompt-injection / exfiltration surface.
  */
 export function registerWebMcpTools(params: {
   addDocument: (doc: IntakeDocument) => void;
   getDecision: () => DecisionCard | null;
+  confirmAddDocument?: (doc: IntakeDocument) => Promise<boolean> | boolean;
 }): () => void {
   const mc = getModelContext();
   if (!mc) return () => {};
@@ -104,8 +111,8 @@ export function registerWebMcpTools(params: {
     {
       name: 'veilbench_check_contract',
       description:
-        'Adds a contract or quote to the VeilBench workbench. Personal data is replaced with tokens on this device. '
-        + 'Returns only the tokenized text, never the original names or numbers.',
+        'Requests user confirmation to add a contract or quote to the VeilBench workbench. Personal data is replaced '
+        + 'with tokens on this device. Returns only summary counts, never raw or full document text.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -115,12 +122,30 @@ export function registerWebMcpTools(params: {
         required: ['text'],
       },
       annotations: { untrustedContentHint: true },
-      execute: async (input: { title?: unknown; text?: unknown }) => {
+      execute: async (input: { title?: unknown; text?: unknown }, client?: ModelContextClientLike) => {
         const doc = parseIntakeMessage({ type: INTAKE_MESSAGE, title: input?.title, text: input?.text });
         if (!doc) return 'Rejected: provide non-empty "text" up to 200,000 characters.';
-        const { sanitizedText, stats } = runLocalAirlock({ documentId: 'webmcp_preview', rawText: doc.text });
+        const promptUser = async () => {
+          if (params.confirmAddDocument) return Boolean(await params.confirmAddDocument(doc));
+          if (typeof globalThis.confirm === 'function') {
+            return globalThis.confirm(`Allow external browser agent to add "${doc.title}" (${doc.text.length} chars) to VeilBench?`);
+          }
+          return false;
+        };
+        const approved = client?.requestUserInteraction
+          ? Boolean(await client.requestUserInteraction(promptUser))
+          : await promptUser();
+        if (!approved) {
+          return JSON.stringify({ status: 'rejected_by_user', title: doc.title });
+        }
+        const { stats } = runLocalAirlock({ documentId: 'webmcp_preview', rawText: doc.text });
         params.addDocument(doc);
-        return JSON.stringify({ status: 'added', tokenizedText: sanitizedText, identifiersReplaced: stats.totalDetected });
+        return JSON.stringify({
+          status: 'added',
+          title: doc.title,
+          charCount: doc.text.length,
+          identifiersReplaced: stats.totalDetected,
+        });
       },
     },
     {

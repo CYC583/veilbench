@@ -2,6 +2,31 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function validExcerpt(item) {
+      return (item is string && item.size() <= 1500)
+        || (item is map
+            && item.keys().hasOnly(['id', 'title', 'sanitizedText'])
+            && (!('id' in item) || (item.id is string && item.id.size() <= 80))
+            && (!('title' in item) || (item.title is string && item.title.size() <= 200))
+            && (!('sanitizedText' in item) || (item.sanitizedText is string && item.sanitizedText.size() <= 1500)));
+    }
+
+    function validExcerpts(items) {
+      return items is list && items.size() <= 12
+        && (items.size() < 1 || validExcerpt(items[0]))
+        && (items.size() < 2 || validExcerpt(items[1]))
+        && (items.size() < 3 || validExcerpt(items[2]))
+        && (items.size() < 4 || validExcerpt(items[3]))
+        && (items.size() < 5 || validExcerpt(items[4]))
+        && (items.size() < 6 || validExcerpt(items[5]))
+        && (items.size() < 7 || validExcerpt(items[6]))
+        && (items.size() < 8 || validExcerpt(items[7]))
+        && (items.size() < 9 || validExcerpt(items[8]))
+        && (items.size() < 10 || validExcerpt(items[9]))
+        && (items.size() < 11 || validExcerpt(items[10]))
+        && (items.size() < 12 || validExcerpt(items[11]));
+    }
+
     // Field allowlist (not a blocklist): a renamed raw field such as "rawTxt" can never slip through.
     function validSession(d) {
       return d.keys().hasOnly([
@@ -13,11 +38,11 @@ service cloud.firestore {
         && d.title is string && d.title.size() <= 200
         && d.category in ['contract', 'medical', 'financial', 'custom']
         && d.documentCount is int && d.documentCount >= 1 && d.documentCount <= 12
-        && d.sanitizedExcerpts is list && d.sanitizedExcerpts.size() <= 12
+        && validExcerpts(d.sanitizedExcerpts)
         && d.zeroLeakProofHash is string && d.zeroLeakProofHash.size() <= 80
         && d.updatedAt is string && d.updatedAt.size() <= 40
-        && (!('triage' in d) || d.triage is map)
-        && (!('deepAudit' in d) || d.deepAudit is map);
+        && (!('triage' in d) || (d.triage is map && d.triage.keys().size() <= 10))
+        && (!('deepAudit' in d) || (d.deepAudit is map && d.deepAudit.keys().size() <= 12));
     }
 
     // Strictly isolate sanitized Zero-PII audit sessions per Firebase Auth UID

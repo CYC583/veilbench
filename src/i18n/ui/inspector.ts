@@ -27,6 +27,12 @@ export const inspector = {
   proofTitle: { en: 'Web Crypto SHA-256 Boundary Proof', zh: 'Web Crypto SHA-256 邊界憑證' },
   vaultEntries: { en: 'Vault Entries', zh: '金庫項目' },
   rawHashLabel: { en: 'Raw Local Hash (Kept Local)', zh: '原始內容雜湊（僅留本機）' },
+  rawHashReveal: { en: 'Reveal local hash', zh: '顯示本機雜湊' },
+  rawHashHide: { en: 'Hide local hash', zh: '隱藏本機雜湊' },
+  rawHashWarning: {
+    en: 'Hidden by default: short documents can be guessed from an unsalted SHA-256. Never share screenshots of this hash; downloaded receipts omit it.',
+    zh: '預設隱藏：簡短文件可能被字典反推未加鹽的 SHA-256。請勿分享此雜湊截圖；下載的收據不包含此值。',
+  },
   sanitizedHashLabel: { en: 'Sanitized Outbound Hash (Cloud)', zh: '脫敏送出雜湊（雲端）' },
   imageAttachments: { en: 'Outbound Pixel-Burned Image Attachments', zh: '送出的像素塗黑影像附件' },
   imageAlt: (title: string) => ({
