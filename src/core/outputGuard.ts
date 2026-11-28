@@ -16,6 +16,7 @@
  */
 import type { DeepAuditResult } from '../types/audit';
 import type { VaultMap } from '../types/privacy';
+import { rehydrateText } from './piiShield';
 
 export type OutputGuardIssueKind = 'link' | 'unknown_token' | 'unconditional_concession';
 
@@ -61,6 +62,7 @@ function normalizeForLinkScan(text: string): string {
     .replace(/\bhxxp(s?)/gi, 'http$1');
 }
 
+const WHOLE_EMAIL = new RegExp(`^${EMAIL_ADDRESS}$`);
 const TOKEN_PATTERN = /\[[A-Z]+(?:_[A-Z]+)*_\d+\]/g;
 
 const CONCESSION_VERB = /\b(?:accept(?:s|ed|ing)?|agree(?:s|d|ing)?|consent(?:s|ed|ing)?|waiv(?:e|es|ed|ing))\b/i;
@@ -95,10 +97,25 @@ export function findLinkTokens(text: string, vault: VaultMap): string[] {
   const found = new Set<string>();
   for (const token of text.match(TOKEN_PATTERN) ?? []) {
     if (!Object.hasOwn(vault.byToken, token)) continue;
-    const value = normalizeForLinkScan(String(vault.byToken[token].originalValue ?? ''));
-    if (value.includes('@') ? WEB_LINK_PATTERN.test(value.replace(new RegExp(EMAIL_ADDRESS, 'g'), '')) : WEB_LINK_PATTERN.test(value)) found.add(token);
+    const value = normalizeForLinkScan(String(vault.byToken[token].originalValue ?? '')).trim();
+    // Harmless only when the whole value is exactly one email address; anything else is scanned in full.
+    if (!WHOLE_EMAIL.test(value) && WEB_LINK_PATTERN.test(value)) found.add(token);
   }
   return Array.from(found);
+}
+
+/**
+ * True when the text shows a web link once its tokens are restored, including a link pieced together
+ * from a token and the text next to it ("[ORGANIZATION_1].com/pay"). Email addresses that are a vault
+ * value on their own are the document's facts and are not counted.
+ */
+export function restoresToWebLink(text: string, vault: VaultMap): boolean {
+  if (!text.includes('[')) return false; // nothing to restore (same bracket rule as rehydrateText)
+  const restored = Object.values(vault.byToken)
+    .map(entry => String(entry.originalValue ?? ''))
+    .filter(value => WHOLE_EMAIL.test(value))
+    .reduce((out, email) => out.split(email).join(' '), rehydrateText(text, vault));
+  return WEB_LINK_PATTERN.test(normalizeForLinkScan(restored));
 }
 
 /** Placeholder-shaped tokens in a model reply that the local vault cannot resolve. */
@@ -140,8 +157,11 @@ export function guardDeepAuditOutput(audit: DeepAuditResult, vault: VaultMap): O
     const result = stripLinks(text);
     // Same rule for every field: a token that would be restored to a web link is removed as well.
     const linkTokens = findLinkTokens(result.text, vault);
-    if (result.found || linkTokens.length) issues.push({ kind: 'link', field });
-    return linkTokens.reduce((out, token) => out.split(token).join(LINK_REMOVED_MARK), result.text);
+    const cleaned = linkTokens.reduce((out, token) => out.split(token).join(LINK_REMOVED_MARK), result.text);
+    // A link pieced together from a token and its neighbours cannot be cut out safely: drop the field.
+    const assembled = restoresToWebLink(cleaned, vault);
+    if (result.found || linkTokens.length || assembled) issues.push({ kind: 'link', field });
+    return assembled ? LINK_REMOVED_MARK : cleaned;
   };
 
   // Every string the model wrote is cleaned, whatever the field is called, so a new field cannot be missed.
@@ -154,7 +174,7 @@ export function guardDeepAuditOutput(audit: DeepAuditResult, vault: VaultMap): O
   const rawEmail = typeof readyToSendEmailSanitized === 'string' ? readyToSendEmailSanitized : '';
   const before = issues.length;
   // Checked twice: as written, and for tokens that would be restored to a web link before sending.
-  if (containsLink(rawEmail) || findLinkTokens(rawEmail, vault).length) issues.push({ kind: 'link', field: emailField });
+  if (containsLink(rawEmail) || findLinkTokens(rawEmail, vault).length || restoresToWebLink(rawEmail, vault)) issues.push({ kind: 'link', field: emailField });
   if (findUnknownTokens(rawEmail, vault).length) issues.push({ kind: 'unknown_token', field: emailField });
   if (hasUnconditionalConcession(rawEmail)) issues.push({ kind: 'unconditional_concession', field: emailField });
   const emailWithheld = issues.length > before;

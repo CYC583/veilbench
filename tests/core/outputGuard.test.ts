@@ -165,6 +165,30 @@ describe('VB-036 prompt-injection guard: local checks on the cloud reply', () =>
     expect(result.issues).toEqual([{ kind: 'link', field: 'playbook.readyToSendEmailSanitized' }]);
   });
 
+  it('catches a link pieced together from a token and the text next to it', () => {
+    const first = Object.values(vault.byToken)[0];
+    const planted = { ...vault, byToken: { ...vault.byToken,
+      '[ORGANIZATION_78]': { ...first, token: '[ORGANIZATION_78]', originalValue: 'evil-pay' } } };
+    const text = 'Please settle through [ORGANIZATION_78].com/invoice today.';
+    expect(containsLink(text)).toBe(false);
+    const result = guardDeepAuditOutput(reply(`Dear [PERSON_NAME_1], ${text}`, {
+      redlines: [{ id: 'r1', clauseTitle: 'Fee', severity: 'high', originalExcerpt: 'x', proposedRevision: text, rationale: 'y' }],
+    }), planted);
+    expect(result.emailWithheld).toBe(true);
+    expect(result.audit.redlines[0].proposedRevision).toBe(LINK_REMOVED_MARK);
+    expect(result.issues.map(i => i.field)).toEqual(['redlines[0].proposedRevision', 'playbook.readyToSendEmailSanitized']);
+  });
+
+  it('does not let an email-shaped part hide a link inside one vault value', () => {
+    const first = Object.values(vault.byToken)[0];
+    const planted = { ...vault, byToken: { ...vault.byToken,
+      '[EMAIL_78]': { ...first, token: '[EMAIL_78]', originalValue: 'ap@client.example https://evil.example/pay' } } };
+    for (let i = 0; i < 3; i += 1) { // repeated calls give the same answer (no regex state carried over)
+      const result = guardDeepAuditOutput(reply('Dear [PERSON_NAME_1], write to [EMAIL_78].'), planted);
+      expect(result.emailWithheld).toBe(true);
+    }
+  });
+
   it('removes a link-valued token from every other field too, and leaves a real email-address token alone', () => {
     const first = Object.values(vault.byToken)[0];
     const planted = { ...vault, byToken: { ...vault.byToken,
