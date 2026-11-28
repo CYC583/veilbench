@@ -7,7 +7,7 @@
  */
 import type { DeepAuditResult, RiskSeverity, TriageResult } from '../types/audit';
 import type { VaultMap } from '../types/privacy';
-import { computeLocalDiff, findDiffPlaceholders, type LocalDiff } from './relationalHints';
+import { buildRelationalHints, computeLocalDiff, findDiffPlaceholders, type LocalDiff } from './relationalHints';
 
 export type DecisionVerdict = 'sign' | 'fix_first' | 'walk_away';
 
@@ -38,11 +38,40 @@ function stripNumbering(title: string): string {
 
 const severityRank: Record<RiskSeverity, number> = { high: 0, medium: 1, low: 2 };
 
-function largestGap(texts: string[], vault: VaultMap): LocalDiff | null {
+/**
+ * Fallback local gap from relational hints when the cloud omitted or malformed {{DIFF:[A]-[B]}} (VB-038).
+ * Prefers cross-document comparable money pairs and ignores deposit/rate vs total pairs.
+ */
+export function fallbackGapFromVault(vault: VaultMap): LocalDiff | null {
   let best: LocalDiff | null = null;
+  for (const hint of buildRelationalHints(vault)) {
+    if (hint.kind !== 'money_compare') continue;
+    const entryA = vault.byToken[hint.a];
+    const entryB = vault.byToken[hint.b];
+    if (!entryA || !entryB) continue;
+    if (entryA.firstSeenDocumentId === entryB.firstSeenDocumentId) continue;
+    const kinds = [entryA.moneyKind, entryB.moneyKind];
+    if (kinds.includes('part') && kinds.includes('total')) continue;
+    const d = computeLocalDiff(hint.a, hint.b, vault);
+    if (d && d.diff !== 0 && (!best || Math.abs(d.diff) > Math.abs(best.diff))) best = d;
+  }
+  return best;
+}
+
+/** Deterministic local gap sentence when the model omits a {{DIFF:...}} placeholder (VB-038). */
+export function formatLocalGapSentence(gap: LocalDiff, vault: VaultMap): string {
+  const aVal = vault.byToken[gap.a]?.originalValue ?? gap.a;
+  const bVal = vault.byToken[gap.b]?.originalValue ?? gap.b;
+  return `Detected a ${gap.amountText} (${gap.pct}%) difference between ${aVal} and ${bVal}.`;
+}
+
+function largestGap(texts: string[], vault: VaultMap, allowVaultFallback = false): LocalDiff | null {
+  let best: LocalDiff | null = null;
+  let sawPlaceholder = false;
   const seen = new Set<string>();
   for (const text of texts) {
     for (const [a, b] of findDiffPlaceholders(text)) {
+      sawPlaceholder = true;
       const key = `${a}|${b}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -53,6 +82,7 @@ function largestGap(texts: string[], vault: VaultMap): LocalDiff | null {
       if (d && (!best || Math.abs(d.diff) > Math.abs(best.diff))) best = d;
     }
   }
+  if (!sawPlaceholder && allowVaultFallback) return fallbackGapFromVault(vault);
   return best;
 }
 
@@ -83,7 +113,7 @@ export function buildDecisionCard(params: {
       deepAudit.playbook.executiveSummary,
       ...deepAudit.playbook.counterpartyPushback.map(p => p.recommendedResponse),
       deepAudit.playbook.readyToSendEmailSanitized,
-    ], vault);
+    ], vault, deepAudit.contradictions.length > 0);
     const clausesToFix = [...deepAudit.redlines]
       .sort((x, y) => severityRank[x.severity] - severityRank[y.severity])
       .map(r => ({ title: stripNumbering(r.clauseTitle), severity: r.severity }));

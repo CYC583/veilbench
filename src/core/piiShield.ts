@@ -528,3 +528,16 @@ export function rehydrateText(sanitizedText: string, vault: VaultMap): string {
   const restored = sanitizedText.replace(/\[[^\[\]]+\]/g, token => vault.byToken[token]?.originalValue ?? token);
   return restored.replace(escapedLiteralPattern, (_m, inner) => `[${inner}]`);
 }
+
+/**
+ * Returns every alias-shaped token (e.g. [MONEY_AMOUNT_9]) remaining unresolved in `text` (VB-037).
+ * Call before Copy or Open Mail so the user is warned before sending a draft with a broken token.
+ */
+export function unresolvedTokens(text: string, vault?: VaultMap): string[] {
+  const found = new Set<string>();
+  for (const match of findAliases(text)) {
+    const token = match[0];
+    if (!vault || !vault.byToken[token]) found.add(token);
+  }
+  return [...found];
+}

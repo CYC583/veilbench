@@ -48,3 +48,52 @@ export function assertPayloadZeroLeak(
   return { passed: leaks.length === 0, checkedAt: new Date().toISOString(), leaks,
     inspectedChars: sanitizedPayload.length };
 }
+
+export interface ResidualRiskWarning {
+  kind: 'unmasked_number' | 'possible_name' | 'at_symbol';
+  snippet: string;
+  reason: string;
+}
+
+const structuralTermStop = /^(?:Net-\d+|\d+%|\d+\s*(?:days?|weeks?|months?|years?|hours?|business\s+days?))$/i;
+const residualNameStop = new Set([
+  'master services', 'services agreement', 'statement work', 'payment schedule', 'payment terms',
+  'effective date', 'confidential information', 'intellectual property', 'governing law', 'united states',
+  'new york', 'san francisco', 'privacy policy', 'scope work', 'fixed fee', 'late fee', 'total fee',
+  'account owner', 'client representative', 'ordering physician', 'liability cap', 'force majeure',
+  'non disclosure', 'dispute resolution', 'auto renewal', 'annual subscription', 'billing cycle',
+]);
+
+/**
+ * Heuristic residual-risk scan (VB-054 / VB-055): surfaces remaining raw-looking numbers,
+ * capitalized two-word names, or `@` fragments in an outbound payload so the user can review
+ * and one-click mask them before sending. Distinct from Layer 3's deterministic verification.
+ */
+export function scanResidualRisks(sanitizedPayload: string): ResidualRiskWarning[] {
+  const { normalized } = normalizeForDetection(sanitizedPayload);
+  // Strip known alias tokens before heuristic scanning.
+  const withoutAliases = normalized.replace(/\[(?:[A-Z_]+)_[1-9]\d*\]/g, ' ');
+  const warnings: ResidualRiskWarning[] = [];
+  const seen = new Set<string>();
+  const push = (kind: ResidualRiskWarning['kind'], snippet: string, reason: string) => {
+    const key = `${kind}:${snippet.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    warnings.push({ kind, snippet, reason });
+  };
+
+  for (const m of withoutAliases.matchAll(/\b\d{4,}(?:[.,]\d+)?\b/g)) {
+    const snippet = m[0];
+    if (structuralTermStop.test(snippet)) continue;
+    push('unmasked_number', snippet, 'Remaining multi-digit number visible in outbound text.');
+  }
+  for (const m of withoutAliases.matchAll(/\b([A-Z][a-z]{2,}[ \t]+[A-Z][a-z]{2,})\b/g)) {
+    const snippet = m[1];
+    if (residualNameStop.has(snippet.toLowerCase())) continue;
+    push('possible_name', snippet, 'Remaining capitalized two-word phrase may be an unmasked name or entity.');
+  }
+  for (const m of withoutAliases.matchAll(/\S+@\S+/g)) {
+    push('at_symbol', m[0], 'Remaining @-containing fragment visible in outbound text.');
+  }
+  return warnings;
+}

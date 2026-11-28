@@ -49,6 +49,7 @@ export function PayloadInspectorModal({
 }: PayloadInspectorModalProps) {
   // Hooks must run before the early return below.
   const [copiedPayload, setCopiedPayload] = useState(false);
+  const [showRawHash, setShowRawHash] = useState(false);
   const ledger = useSyncExternalStore(subscribeEgress, getEgressEntries, getEgressEntries);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useDialogA11y(dialogRef, isOpen, onClose);
@@ -149,12 +150,27 @@ export function PayloadInspectorModal({
               </div>
               <div className="grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-2">
                 <div className="rounded border border-[#E2E5EA] bg-[#FFFFFF] p-2">
-                  <div className="text-[10px] uppercase text-[#5C626E]">
-                    {t(UI.inspector.rawHashLabel)}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] uppercase text-[#5C626E]">
+                      {t(UI.inspector.rawHashLabel)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowRawHash((v) => !v)}
+                      className="rounded border border-[#E2E5EA] px-1.5 py-0.5 text-[10px] font-medium text-[#141518] hover:bg-[#F1F3F5]"
+                    >
+                      {showRawHash ? t(UI.inspector.rawHashHide) : t(UI.inspector.rawHashReveal)}
+                    </button>
                   </div>
-                  <div className="mt-0.5 break-all text-[#141518]">
-                    {zeroLeakProof.rawContentHash}
-                  </div>
+                  {showRawHash ? (
+                    <div className="mt-1 break-all text-[#141518]">
+                      {zeroLeakProof.rawContentHash}
+                    </div>
+                  ) : (
+                    <div className="mt-1 text-[10.5px] font-sans leading-snug text-[#5C626E]">
+                      {t(UI.inspector.rawHashWarning)}
+                    </div>
+                  )}
                 </div>
                 <div className="rounded border border-[#0F766E]/30 bg-[#FFFFFF] p-2">
                   <div className="text-[10px] uppercase text-[#0F766E]">
