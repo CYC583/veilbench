@@ -35,6 +35,8 @@ import {
   formatRelationalHints,
   runLocalAirlock,
   buildDecisionCard,
+  describeOutputGuard,
+  guardDeepAuditOutput,
   type DecisionCard,
 } from '../core';
 import {
@@ -69,6 +71,7 @@ import {
   fillFromGolden,
   isAbortError,
   makeSessionId,
+  outputGuardEvent,
   toUserSafeMessage,
   type AuditPart,
 } from './workbenchHelpers';
@@ -725,7 +728,7 @@ export function useWorkbenchStore() {
 
     const deepSignal = opts?.signal ?? beginRun();
     try {
-      const { audit: fresh, telemetry: events, partialFailure } = await runDeepRedlineAudit({
+      const { audit: cloudReply, telemetry: events, partialFailure } = await runDeepRedlineAudit({
         signal: deepSignal,
         prompt: payload,
         documents,
@@ -737,6 +740,10 @@ export function useWorkbenchStore() {
         onRetryNotice: inParallel ? undefined : setStageMessage,
         onlyParts: retryOnly && deepAudit ? [retryOnly] : undefined,
       });
+      // The reply was written by a model that read user-supplied documents: check it locally before use.
+      const guarded = guardDeepAuditOutput(cloudReply, vault);
+      const fresh = guarded.audit;
+      const guardNote = describeOutputGuard(guarded);
       // Partial retry: keep the half that already succeeded, fill in the re-run half.
       const audit = mergeRetriedAudit(deepAudit, fresh, retryOnly);
       const golden = activeSamplePackId ? SAMPLE_GOLDEN_AUDITS[activeSamplePackId] : undefined;
@@ -746,6 +753,10 @@ export function useWorkbenchStore() {
       if (partialFailure && golden) logCacheUse([partialFailure.part], golden);
       setDeepAudit(finalAudit);
       events.forEach(pushTelemetry);
+      if (guardNote) {
+        pushTelemetry(outputGuardEvent(documents, payload.length, guardNote));
+        setErrorBanner(guardNote);
+      }
       if (partialFailure) {
         // Show the half that succeeded; the inline card offers a retry for the missing half.
         setCloudFailure({

@@ -15,6 +15,9 @@ import { DEEP_AUDIT_TASK_ANALYSIS, DEEP_AUDIT_TASK_PLAYBOOK, redactWithVault } f
 import { localizeRuntimeMessage } from '../i18n/runtimeMessages';
 import { UI, translator } from '../i18n/ui';
 
+/** Contract terms that stay readable in the outbound text (they are not in a protected category). */
+const STRUCTURAL_TERM_EXAMPLES = ['50%', 'Net-90', '36 months'];
+
 interface PayloadInspectorModalProps {
   isOpen: boolean;
   documents: WorkbenchDocument[];
@@ -209,6 +212,34 @@ export function PayloadInspectorModal({
                 {t(UI.inspector.charsCount(combinedSanitizedPayload.length.toLocaleString()))}
               </span>
             </div>
+            <dl
+              aria-label={t(UI.inspector.legendAria)}
+              data-testid="payload-legend"
+              className="mb-2 grid gap-x-4 gap-y-2 rounded-md border border-[#E2E5EA] bg-[#FFFFFF] p-3 text-[12px] leading-relaxed text-[#141518] sm:grid-cols-2"
+            >
+              <div>
+                <dt className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#0F766E]">
+                  {t(UI.inspector.legendProtectedLabel)}
+                </dt>
+                <dd className="mt-0.5 text-[#5C626E]">
+                  {t(UI.inspector.legendProtectedBody)}{' '}
+                  <code className="rounded bg-[#F0FDFA] px-1 font-mono text-[11px] text-[#0F766E]">[MONEY_AMOUNT_1]</code>
+                </dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#5C626E]">
+                  {t(UI.inspector.legendStructuralLabel)}
+                </dt>
+                <dd className="mt-0.5 text-[#5C626E]">
+                  {t(UI.inspector.legendStructuralBody)}{' '}
+                  {STRUCTURAL_TERM_EXAMPLES.map((term) => (
+                    <code key={term} className="mr-1 rounded bg-[#F1F3F5] px-1 font-mono text-[11px] text-[#141518]">
+                      {term}
+                    </code>
+                  ))}
+                </dd>
+              </div>
+            </dl>
             <pre className="max-h-60 overflow-auto rounded-md border border-[#E2E5EA] bg-[#F1F3F5] p-3 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-[#141518]">
               {combinedSanitizedPayload}
             </pre>

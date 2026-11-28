@@ -38,6 +38,17 @@ export const inspector = {
     en: `${chars} chars`,
     zh: `${chars} 字元`,
   }),
+  legendAria: { en: 'How to read this payload', zh: '如何閱讀這份送出內容' },
+  legendProtectedLabel: { en: 'Protected · replaced with tokens', zh: '受保護 · 已換成代號' },
+  legendProtectedBody: {
+    en: 'People, organizations, addresses, IDs, money amounts, dates and account numbers are replaced on this device with tokens such as',
+    zh: '人名、組織、地址、證號、金額、日期與帳號會在這台裝置上換成代號，例如',
+  },
+  legendStructuralLabel: { en: 'Structural terms · kept readable on purpose', zh: '條款結構 · 刻意保留原文' },
+  legendStructuralBody: {
+    en: 'Percentages, payment terms and durations describe the deal, not a person. The cloud needs them to reason about the contract, for example',
+    zh: '比例、付款條件與期限描述的是交易條件，不是個人。雲端需要它們才能推理合約，例如',
+  },
   verifyTitle: { en: 'Verify yourself', zh: '自行驗證' },
   verifyBody: {
     en: 'Copy the payload above, then run this in a terminal — the digest must equal the outbound hash.',

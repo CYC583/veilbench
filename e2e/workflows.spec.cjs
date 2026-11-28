@@ -71,6 +71,7 @@ test('same-window extension intake adds a document and masks the selected text',
   const inspector = page.getByRole('dialog');
   await expect(inspector).toContainText('initial review');
   await expect(inspector).toContainText(/\[MONEY_AMOUNT_\d+\]/);
+  await expect(inspector.getByTestId('payload-legend')).toContainText('Net-90');
   await expect(inspector).not.toContainText('$9,150');
   expect(await page.evaluate(() => window.__vbCalls.filter(call => !call.local))).toEqual([]);
   expect(await page.evaluate(() => window.__receiptChecks)).toEqual(['bjcpdpdkofjdbcaekocglpijpijjeeac']);
