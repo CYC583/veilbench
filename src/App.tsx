@@ -296,6 +296,7 @@ export function App() {
             triageRunning={state.triageRunning}
             deepRunning={state.deepRunning}
             isBusy={isBusy}
+            appCheckStatus={state.appCheckStatus}
             locale={state.locale}
             rehydrateLocal={actions.rehydrateLocal}
             onRunDecision={() => void actions.executeParallelHybrid()}

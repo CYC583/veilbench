@@ -82,6 +82,33 @@ describe.each(['rapid_triage', 'translate_ui_content'] as const)('%s', task => {
   });
 });
 
+describe('App Check failure degradation (VB-008)', () => {
+  it('forces Local Only on-device for rapid_triage when Nano is available even under cloud_deep', () => {
+    expect(route({ task: 'rapid_triage', userPreference: 'cloud_deep', appCheckStatus: 'failed', nanoStatus: 'available' }))
+      .toMatchObject({
+        allowedToProceed: true,
+        recommendedMode: 'only_on_device',
+        targetEngine: 'on_device',
+        reason: 'Cloud unavailable — showing on-device & cached results.',
+      });
+  });
+
+  it('blocks cloud fallback cleanly when App Check failed and Nano is unavailable', () => {
+    expect(route({ task: 'rapid_triage', appCheckStatus: 'failed', nanoStatus: 'unavailable' }))
+      .toMatchObject({
+        allowedToProceed: false,
+        recommendedMode: 'only_on_device',
+        blockedReason: 'Cloud unavailable — showing on-device & cached results.',
+      });
+    expect(route({ task: 'cross_doc_contradiction', appCheckStatus: 'failed' }))
+      .toMatchObject({
+        allowedToProceed: false,
+        recommendedMode: 'only_on_device',
+        blockedReason: 'Cloud unavailable — showing on-device & cached results.',
+      });
+  });
+});
+
 describe('lossless chunking', () => {
   it.each([
     ['a. b\n\nc. delta', 8, 'a. b\n\n'], ['First. Next word', 10, 'First.'],

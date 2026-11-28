@@ -23,6 +23,7 @@ const RULES: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/^Unsanitized payload blocked by Privacy Airlock\. Run local redaction first\.$/, () => '內容尚未脫敏，已被隱私氣閘擋下。請先完成本機脫敏。'],
   [/^Strict Local-Only mode is enabled\. Switch to Auto Hybrid or Cloud Deep to escalate\.$/, () => '目前為「僅限本機」模式。若要上雲，請切換到 Auto Hybrid 或 Cloud Deep。'],
   [/^Offline and Chrome Gemini Nano is unavailable\.$/, () => '目前離線，且 Chrome Gemini Nano 無法使用。'],
+  [/^Cloud unavailable — showing on-device & cached results\.$/, () => '雲端暫時不可用 — 顯示裝置端與快取結果。'],
   [/^Policy: (\S+) → on-device only\. (.*)$/, m => `政策：${m[1]} 類文件僅限裝置端處理。${m[2].startsWith('This task needs the cloud') ? '這個步驟需要雲端，政策不允許。' : 'Chrome Gemini Nano 無法使用，因此無法執行這個步驟。'}`],
   [/^Cloud Gemini is temporarily overloaded \((\d+) attempts? across (\d+) models?\)\. .*$/,
     m => `Cloud Gemini 暫時忙線（已在 ${m[2]} 個模型上嘗試 ${m[1]} 次）。已脫敏的內容與本機代號庫都完好，請稍後重試。`],

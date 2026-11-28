@@ -3,6 +3,7 @@ import type { RouterContext, RouterDecision } from '../types/hybrid';
 const unsanitized = 'Unsanitized payload blocked by Privacy Airlock. Run local redaction first.';
 const strictLocal = 'Strict Local-Only mode is enabled. Switch to Auto Hybrid or Cloud Deep to escalate.';
 const offline = 'Offline and Chrome Gemini Nano is unavailable.';
+const appCheckDegraded = 'Cloud unavailable — showing on-device & cached results.';
 
 function blocked(reason: string): RouterDecision {
   return { recommendedMode: 'only_on_device', targetEngine: 'on_device', allowedToProceed: false,
@@ -12,6 +13,7 @@ function blocked(reason: string): RouterDecision {
 export function decideHybridRoute(ctx: RouterContext): RouterDecision {
   const nano = ctx.nanoStatus === 'available';
   const localOnly = ctx.userPreference === 'strict_local_only';
+  const appCheckFailed = ctx.appCheckStatus === 'failed';
   const onDevice: RouterDecision = {
     recommendedMode: 'only_on_device', targetEngine: 'on_device', allowedToProceed: true,
     reason: 'Run locally with Chrome Gemini Nano.',
@@ -41,10 +43,16 @@ export function decideHybridRoute(ctx: RouterContext): RouterDecision {
   if (ctx.task !== 'rapid_triage' && ctx.task !== 'translate_ui_content') {
     if (ctx.remoteConfig.strictPiiBlockEnabled && !ctx.isPayloadSanitized) return blocked(unsanitized);
     if (localOnly) return blocked(strictLocal);
+    if (appCheckFailed) return blocked(appCheckDegraded);
     if (!ctx.isOnline) return nano ? onDevice : blocked(offline);
     return cloud;
   }
 
+  if (appCheckFailed) {
+    return nano
+      ? { ...onDevice, recommendedMode: 'only_on_device', reason: appCheckDegraded }
+      : blocked(appCheckDegraded);
+  }
   if (ctx.userPreference === 'cloud_deep' && ctx.isOnline && ctx.isPayloadSanitized) return cloud;
   if (nano) {
     return { ...onDevice, recommendedMode: localOnly || !ctx.isOnline ? 'only_on_device' : 'prefer_on_device' };

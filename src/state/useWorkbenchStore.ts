@@ -236,6 +236,7 @@ export function useWorkbenchStore() {
   const reportStageError = useCallback(
     (err: unknown, action: CloudAction, fallback: string, pendingQuestion?: string) => {
       if (err instanceof CloudStageError) {
+        if (err.failure.kind === 'app_check') setAppCheckStatus('failed');
         pushTelemetry(err.telemetry);
         err.relatedTelemetry.forEach(pushTelemetry);
         setCloudFailure({
@@ -628,13 +629,13 @@ export function useWorkbenchStore() {
     const decision = routeSanitizedTask({
       task: 'rapid_triage',
       docs: documents,
-      routing: { isOnline, nanoStatus, userPreference, remoteConfig },
+      routing: { isOnline, nanoStatus, userPreference, remoteConfig, appCheckStatus },
       isPayloadSanitized: Boolean(preFlight?.passed),
     });
     setLastRouterDecision(decision);
 
     if (!decision.allowedToProceed) {
-      setErrorBanner(decision.blockedReason ?? decision.reason);
+      if (appCheckStatus !== 'failed') setErrorBanner(decision.blockedReason ?? decision.reason);
       return null;
     }
 
@@ -682,6 +683,7 @@ export function useWorkbenchStore() {
     pushTelemetry,
     reportStageError,
     remoteConfig,
+    appCheckStatus,
     userPreference,
   ]);
 
@@ -710,12 +712,24 @@ export function useWorkbenchStore() {
     const decision = routeSanitizedTask({
       task: deepAuditTask(documents),
       docs: documents,
-      routing: { isOnline, nanoStatus, userPreference, remoteConfig },
+      routing: { isOnline, nanoStatus, userPreference, remoteConfig, appCheckStatus },
       isPayloadSanitized: assertion.passed,
     });
     setLastRouterDecision(decision);
 
     if (!decision.allowedToProceed) {
+      if (appCheckStatus === 'failed') {
+        setIsInspectorOpen(false);
+        const golden = activeSamplePackId ? SAMPLE_GOLDEN_AUDITS[activeSamplePackId] : undefined;
+        if (golden) {
+          const parts: AuditPart[] = retryOnly ? [retryOnly] : ['analysis', 'playbook'];
+          const fallback = fillFromGolden(retryOnly ? deepAudit : null, golden, parts);
+          setDeepAudit(fallback);
+          logCacheUse(parts, golden);
+          return fallback;
+        }
+        return null;
+      }
       setErrorBanner(decision.blockedReason ?? decision.reason);
       return null;
     }
@@ -799,6 +813,8 @@ export function useWorkbenchStore() {
     reportStageError,
     recomputeSecurityProof,
     remoteConfig,
+    appCheckStatus,
+    logCacheUse,
     triage,
     userPreference,
     vault,
@@ -878,6 +894,7 @@ export function useWorkbenchStore() {
         nanoStatus,
         userPreference,
         remoteConfig,
+        appCheckStatus,
         isPayloadSanitized: true,
       });
       setLastRouterDecision(decision);

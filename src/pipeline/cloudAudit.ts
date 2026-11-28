@@ -2,7 +2,7 @@
  * Stage 2 / Stage 4 decisions without React: which engine a task may use, the Layer 3 block record,
  * and how a partial retry merges into the previous audit. The store runs the calls and keeps state.
  */
-import type { RouterDecision, TelemetryEvent } from '../types/hybrid';
+import type { RouterContext, RouterDecision, TelemetryEvent } from '../types/hybrid';
 import type { PreFlightAssertion } from '../types/privacy';
 import type { DeepAuditResult, WorkbenchDocument } from '../types/audit';
 import { decideHybridRoute } from '../core';
@@ -20,7 +20,7 @@ export function deepAuditTask(docs: WorkbenchDocument[]): CloudTask {
 export function routeSanitizedTask(params: {
   task: CloudTask;
   docs: WorkbenchDocument[];
-  routing: RoutingInputs;
+  routing: RoutingInputs & Pick<RouterContext, 'appCheckStatus'>;
   isPayloadSanitized: boolean;
 }): RouterDecision {
   const { docs } = params;

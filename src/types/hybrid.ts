@@ -11,6 +11,9 @@ export type HybridInferenceMode =
 
 export type ActualInferenceSource = 'ON_DEVICE' | 'IN_CLOUD' | 'LOCAL_DETERMINISTIC';
 
+/** Single user-facing provenance badge for results shown in the UI. */
+export type ResultOriginBadge = 'cloud' | 'on_device' | 'local_rules' | 'cached_sample';
+
 export type NanoAvailabilityStatus =
   | 'available'
   | 'downloadable'
@@ -53,6 +56,8 @@ export interface RouterContext {
   isPayloadSanitized: boolean;
   /** Document categories in the workspace, matched against remoteConfig.routingPolicy. */
   categories?: string[];
+  /** Current Firebase App Check status; 'failed' degrades routing to Local Only without cloud calls. */
+  appCheckStatus?: 'pending' | 'verified' | 'debug' | 'failed' | 'unconfigured';
 }
 
 export interface RouterDecision {
