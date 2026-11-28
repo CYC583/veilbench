@@ -154,6 +154,16 @@ All 20 Nano runs reported `ON_DEVICE`, with 0 cloud calls. This measures exact-s
 
 ---
 
+## Plain-English Glossary (VB-071)
+
+- **Airlock:** The local masking step that replaces names, amounts, dates, and IDs with tokens before any cloud call.
+- **Layer 3 (Pre-Flight Circuit Breaker):** The final check right before sending — blocks the request if any enabled vault value or high-risk format is still visible.
+- **Split-Knowledge Reasoning:** The cloud sees only tokens and coarse relations (`5–15%`); your browser computes the exact dollar/TWD gap locally.
+- **X-Ray / Inference Log:** The live drawer showing which model ran (`ON_DEVICE` vs `IN_CLOUD`), latency, and App Check status.
+- **SDK pin:** Tested and pinned on `firebase` `12.19.0` (web) and `firebase-ios-sdk` `12.19.3` (iOS) to preserve Firebase AI Logic hybrid APIs.
+
+---
+
 ## Run it
 
 Requirements: Node.js 20+, npm 10+, and a Firebase project with AI Logic (Gemini Developer API), Anonymous Auth, Firestore, Remote Config and App Check.

@@ -97,6 +97,12 @@ For every sanitization boundary, VeilBench computes a verifiable **SHA-256 Zero-
 
 ---
 
-## 7. Reporting a Vulnerability
+## 7. Known `npm audit` Transitive Advisories (VB-104)
+
+`npm audit` may report transitive advisories in `@grpc/grpc-js` pulled in via `firebase` → `@firebase/firestore` (for Node.js environments). The VeilBench web production bundle (`dist/`) uses Firestore's browser WebChannel transport and **does not bundle `@grpc/grpc-js`**. Firebase JS SDK is pinned at `12.19.x` (and `firebase-ios-sdk` at `12.19.3`) to preserve Firebase AI Logic hybrid APIs before submission.
+
+---
+
+## 8. Reporting a Vulnerability
 
 If you discover a privacy leak, bypass in the 3-Layer Airlock, or security misconfiguration, please open a private security advisory on the repository or contact the maintainer before public disclosure.

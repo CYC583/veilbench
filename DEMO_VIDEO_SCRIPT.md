@@ -17,7 +17,7 @@
 | :-- | :-- | :-- |
 | 0:00–0:05 | Decision card already on screen: **Don't sign yet — fix first · $6,000 (12.5%) · 1 clause to fix** | Before you sign a client contract, this is what you need to see: a $6,000 gap hiding between the contract and the quote. |
 | 0:05–0:15 | Cut back to home screen; press **Run the 30-second demo**. Contract + scanned quote load; two timers start. | $6,000 hidden across two documents — but you can't paste client contracts into a public chatbot. VeilBench splits the work between your device and the cloud. |
-| 0:15–0:24 | Payload Inspector: names, amounts and dates appear as tokens (`[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3]`, `5–15%`); structural terms like 50% and Net-90 stay readable. | Your device masks every name, amount, and date, and sends only coarse relationships to Gemini. Your browser computes the exact $6,000 gap and drafts your reply. |
+| 0:15–0:24 | Payload Inspector: names, amounts and dates appear as tokens (`[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3]`, `5–15%`); contract terms such as 50% and Net-90 stay readable. | The cloud only sees how the amounts relate. It never sees a name or a dollar amount. Your browser computes the exact $6,000 gap and drafts your reply. |
 | 0:24–0:30 | **Verify what left this device** → download → terminal `shasum -a 256` → matching digest. | You don't have to trust us. Every outbound byte is hashed — verify it yourself. |
 
 ## The rest (2:15)
