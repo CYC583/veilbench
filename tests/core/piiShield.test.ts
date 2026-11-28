@@ -46,9 +46,12 @@ describe('deterministic formats', () => {
     expect(sanitizedText).toBe(prefix + '[' + role + '_1].');
     expect(rehydrateText(sanitizedText, vault)).toBe(rawText);
   });
-  it('leaves ordinary prose, unrelated dates, reference numbers and aliases alone', () => {
-    const text = 'Review invoice by 04/18/1991. Net-90. Risk-adjusted at 22%. Account Owner [ID_NUMBER_1].';
+  it('leaves ordinary prose, reference numbers and aliases alone', () => {
+    const text = 'Review invoice by Friday. Net-90. Risk-adjusted at 22%. Account Owner [ID_NUMBER_1].';
     expect(scanDeterministicPii(text)).toEqual([]);
+  });
+  it('VB-050: a numeric calendar date is masked like every other calendar date', () => {
+    expect(scanDeterministicPii('Review invoice by 04/18/1991.')).toEqual([{ role: 'SENSITIVE_DATE', value: '04/18/1991' }]);
   });
 });
 

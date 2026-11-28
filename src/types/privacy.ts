@@ -46,6 +46,8 @@ export interface VaultEntry {
   role: SemanticRole;
   firstSeenDocumentId: string;
   occurrences: number;
+  /** MONEY_AMOUNT only: the whole price or a piece of it (deposit, rate, penalty), read from local context. */
+  moneyKind?: 'total' | 'part';
 }
 
 export interface VaultMap {

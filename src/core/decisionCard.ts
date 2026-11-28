@@ -46,6 +46,9 @@ function largestGap(texts: string[], vault: VaultMap): LocalDiff | null {
       const key = `${a}|${b}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      // A deposit, rate or penalty against a whole price is expected to differ: it is not a gap.
+      const kinds = [vault.byToken[a]?.moneyKind, vault.byToken[b]?.moneyKind];
+      if (kinds.includes('part') && kinds.includes('total')) continue;
       const d = computeLocalDiff(a, b, vault);
       if (d && (!best || Math.abs(d.diff) > Math.abs(best.diff))) best = d;
     }

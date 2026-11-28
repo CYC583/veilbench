@@ -31,8 +31,7 @@ import {
   createEmptyVault,
   decideHybridRoute,
   rehydrateWithLocalMath,
-  buildRelationalHints,
-  formatRelationalHints,
+  formatVaultRelations,
   runLocalAirlock,
   buildDecisionCard,
   describeOutputGuard,
@@ -871,7 +870,7 @@ export function useWorkbenchStore() {
         return;
       }
 
-      const relations = formatRelationalHints(buildRelationalHints(updatedVault));
+      const relations = formatVaultRelations(updatedVault);
       const sanitizedContext = [combineDocumentsText(documents, 'sanitizedText'), relations]
         .filter(Boolean)
         .join('\n\n');

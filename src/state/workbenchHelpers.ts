@@ -7,8 +7,7 @@ import type { TelemetryEvent } from '../types/hybrid';
 import type { PiiEntity, VaultMap } from '../types/privacy';
 import {
   buildDeepAuditPrompt,
-  buildRelationalHints,
-  formatRelationalHints,
+  formatVaultRelations,
   redactImageRegionsOnCanvas,
   resolveImageRegions,
 } from '../core';
@@ -40,7 +39,7 @@ export function buildOutboundPayload(docs: WorkbenchDocument[], vault: VaultMap)
       sanitizedText: d.sanitizedText,
       hasBurnedImage: Boolean(d.redactedImageDataUrl),
     })),
-    relationalHints: formatRelationalHints(buildRelationalHints(vault)),
+    relationalHints: formatVaultRelations(vault),
     vault,
   });
 }
