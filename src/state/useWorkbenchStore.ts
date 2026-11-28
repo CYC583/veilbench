@@ -35,6 +35,7 @@ import {
   formatRelationalHints,
   runLocalAirlock,
   buildDecisionCard,
+  type CloudFailureKind,
   type DecisionCard,
 } from '../core';
 import {
@@ -141,6 +142,8 @@ export interface WorkbenchState {
   deepRunning: boolean;
   /** The user cancelled the last request (shown as a neutral note, not an error). */
   cancelledNotice: boolean;
+  /** True when the active unmodified built-in sample has a recorded demo result available. */
+  hasCachedSample: boolean;
 }
 
 export interface ParallelRunState {
@@ -157,6 +160,7 @@ export type CloudAction = 'triage' | 'deep_audit' | 'chat';
 /** A recoverable cloud failure rendered inline in the Audit Workbench with a Retry action. */
 export interface CloudFailureState {
   action: CloudAction;
+  kind?: CloudFailureKind;
   message: string;
   attempts: number;
   at: string;
@@ -236,6 +240,7 @@ export function useWorkbenchStore() {
         err.relatedTelemetry.forEach(pushTelemetry);
         setCloudFailure({
           action,
+          kind: err.failure.kind,
           message: err.message,
           attempts: err.failure.attempts.length,
           at: new Date().toISOString(),
@@ -1117,6 +1122,18 @@ export function useWorkbenchStore() {
   const deepRunning = stage === 'running_deep_audit'
     || (stage === 'running_parallel' && parallelRun?.deepMs === null);
 
+  const applyCachedSample = useCallback(() => {
+    const golden = activeSamplePackId ? SAMPLE_GOLDEN_AUDITS[activeSamplePackId] : undefined;
+    if (!golden) return;
+    const parts: AuditPart[] = ['analysis', 'playbook'];
+    const fallback = fillFromGolden(null, golden, parts);
+    setDeepAudit(fallback);
+    logCacheUse(parts, golden);
+    setCloudFailure(null);
+  }, [activeSamplePackId, logCacheUse]);
+
+  const hasCachedSample = Boolean(activeSamplePackId && SAMPLE_GOLDEN_AUDITS[activeSamplePackId]);
+
   return {
     state: {
       sessionId,
@@ -1153,6 +1170,7 @@ export function useWorkbenchStore() {
       triageRunning,
       deepRunning,
       cancelledNotice,
+      hasCachedSample,
     } satisfies WorkbenchState,
     combinedSanitizedPayload,
     actions: {
@@ -1162,6 +1180,7 @@ export function useWorkbenchStore() {
       setIsHistoryOpen,
       dismissError: () => setErrorBanner(null),
       retryCloudAction,
+      applyCachedSample,
       refetchRemoteConfig,
       dismissCloudFailure: () => setCloudFailure(null),
       loadSamplePack,

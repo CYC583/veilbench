@@ -24,6 +24,7 @@ export const workbench = {
     zh: '本機脫敏、Local Vault 與 Layer 3 驗證結果都保留，重試只會送出同一份已脫敏內容。',
   },
   retryStep: (step: Msg) => ({ en: `Retry ${step.en}`, zh: `重試 ${step.zh}` }),
+  useCachedSample: { en: 'Use cached sample result', zh: '改用範例的快取結果' },
   dismiss: { en: 'Dismiss', zh: '關閉' },
   severityHigh: { en: 'high', zh: '高' },
   severityMedium: { en: 'medium', zh: '中' },

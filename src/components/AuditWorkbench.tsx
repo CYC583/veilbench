@@ -51,6 +51,7 @@ interface AuditWorkbenchProps {
   hasDocuments?: boolean;
   onRetryCloud: () => void;
   onDismissCloudFailure: () => void;
+  onUseCachedSample?: () => void;
   /** Explicit running flags (A2 parallel run); default to deriving from `stage`. */
   triageRunning?: boolean;
   deepRunning?: boolean;
@@ -68,12 +69,14 @@ function CloudFailureCard({
   isBusy,
   onRetry,
   onDismiss,
+  onUseCachedSample,
 }: {
   failure: CloudFailureState;
   locale: SupportedLocale;
   isBusy: boolean;
   onRetry: () => void;
   onDismiss: () => void;
+  onUseCachedSample?: () => void;
 }) {
   const t = translator(locale);
   const step = failedStepLabel[failure.action];
@@ -117,6 +120,16 @@ function CloudFailureCard({
               <RotateCw className="h-3.5 w-3.5" />
               <span>{t(UI.workbench.retryStep(step))}</span>
             </button>
+            {onUseCachedSample && (
+              <button
+                type="button"
+                onClick={onUseCachedSample}
+                disabled={isBusy}
+                className="inline-flex min-h-[44px] items-center rounded-md border border-[#0F766E]/40 bg-[#F0FDFA] px-3.5 py-2 text-[13px] font-medium text-[#0F766E] hover:border-[#0F766E] disabled:opacity-50 sm:min-h-[36px]"
+              >
+                {t(UI.workbench.useCachedSample)}
+              </button>
+            )}
             <button
               type="button"
               onClick={onDismiss}
@@ -213,6 +226,7 @@ export function AuditWorkbench({
   hasDocuments = false,
   onRetryCloud,
   onDismissCloudFailure,
+  onUseCachedSample,
   triageRunning,
   deepRunning,
 }: AuditWorkbenchProps) {
@@ -381,6 +395,7 @@ export function AuditWorkbench({
               isBusy={stage !== 'idle'}
               onRetry={onRetryCloud}
               onDismiss={onDismissCloudFailure}
+              onUseCachedSample={onUseCachedSample}
             />
           )}
 

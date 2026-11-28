@@ -344,6 +344,7 @@ export function App() {
           hasDocuments={state.documents.length > 0}
           onRetryCloud={actions.retryCloudAction}
           onDismissCloudFailure={actions.dismissCloudFailure}
+          onUseCachedSample={state.hasCachedSample && !state.deepAudit ? actions.applyCachedSample : undefined}
           triageRunning={state.triageRunning}
           deepRunning={state.deepRunning}
         />

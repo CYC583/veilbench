@@ -23,6 +23,20 @@ describe('classifyAiError', () => {
     expect(classifyAiError(new Error('Cloud Gemini returned an unreadable Stage 2 triage answer.')))
       .toMatchObject({ kind: 'invalid_output', retrySameModel: false, tryNextModel: true });
   });
+  it('classifies Firebase App Check SDK and throttle errors as app_check without retrying', () => {
+    const cases = [
+      Object.assign(
+        new Error('AppCheck: Requests throttled due to previous 403 error. Attempts allowed again after 23h59m59s. (appCheck/throttled).'),
+        { code: 'appCheck/throttled' },
+      ),
+      new Error('AppCheck: Fetch server returned an HTTP error status. HTTP status: 403. (appCheck/fetch-status-error).'),
+      Object.assign(new Error('ReCAPTCHA error'), { code: 'appCheck/recaptcha-error' }),
+      new Error('Requests throttled. Attempts allowed again after 12h.'),
+    ];
+    for (const err of cases) {
+      expect(classifyAiError(err)).toMatchObject({ kind: 'app_check', retrySameModel: false, tryNextModel: false });
+    }
+  });
   it('prefers structured customErrorData status and detects timeouts / network loss', () => {
     expect(classifyAiError(Object.assign(new Error('x'), { customErrorData: { status: 503 } }))).toMatchObject({ kind: 'overloaded' });
     expect(classifyAiError(Object.assign(new Error('signal'), { name: 'AbortError' }))).toMatchObject({ kind: 'timeout' });
