@@ -14,27 +14,84 @@ import type { SanitizedFirestoreSession } from '../types/audit';
 import { ensureAnonymousUser, getFirebaseServices } from '../config/firebase';
 
 const COLLECTION_NAME = 'sanitized_sessions';
+const CLOUD_OPT_IN_KEY = 'veilbench.cloudHistoryOptIn';
+const LOCAL_SESSIONS_KEY = 'veilbench.localSanitizedSessions.v1';
 
 export type FirestoreSyncState = 'local_only' | 'pending' | 'synced' | 'failed';
 
+function devDebug(scope: string, err: unknown): void {
+  if (import.meta.env?.DEV) console.debug(`[veilbench:${scope}]`, err);
+}
+
+/** VB-059: Cloud Firestore session persistence is opt-in (default OFF = local-only). */
+export function isCloudHistoryEnabled(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(CLOUD_OPT_IN_KEY) === 'true';
+  } catch (err) {
+    devDebug('sessionStore:optInRead', err);
+    return false;
+  }
+}
+
+export function setCloudHistoryEnabled(enabled: boolean): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CLOUD_OPT_IN_KEY, enabled ? 'true' : 'false');
+    }
+  } catch (err) {
+    devDebug('sessionStore:optInWrite', err);
+  }
+}
+
+function readLocalSessions(): SanitizedFirestoreSession[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(LOCAL_SESSIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SanitizedFirestoreSession[]) : [];
+  } catch (err) {
+    devDebug('sessionStore:localRead', err);
+    return [];
+  }
+}
+
+function writeLocalSessions(sessions: SanitizedFirestoreSession[]): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(LOCAL_SESSIONS_KEY, JSON.stringify(sessions.slice(0, 12)));
+    }
+  } catch (err) {
+    devDebug('sessionStore:localWrite', err);
+  }
+}
+
 /**
- * Persists strictly Zero-PII sanitized audit sessions to Cloud Firestore.
- * setDoc() commits to the persistentLocalCache immediately but its Promise only resolves on server
- * acknowledgement, so it is never awaited here: offline runs must not hang the pipeline. The returned
- * `synced` Promise reports the server round-trip for the "Pending sync -> Synced" indicator.
+ * Persists strictly Zero-PII sanitized audit sessions.
+ * VB-059: By default, sessions are saved locally only (zero Firestore writes) unless the user
+ * explicitly enables cloud history sync in the History drawer.
  */
 export async function saveSanitizedSession(
   session: Omit<SanitizedFirestoreSession, 'uid'>
 ): Promise<{ payload: SanitizedFirestoreSession; synced: Promise<FirestoreSyncState> }> {
-  const { db } = getFirebaseServices();
-  const user = await ensureAnonymousUser();
-  const uid = user?.uid ?? 'local-offline-session';
-
+  const cloudOptIn = isCloudHistoryEnabled();
   const payload: SanitizedFirestoreSession = {
     ...session,
-    uid,
+    uid: 'local-device-only',
     updatedAt: new Date().toISOString(),
   };
+
+  // Always save locally so the History drawer works offline and without cloud upload.
+  const existing = readLocalSessions().filter((s) => s.id !== payload.id);
+  writeLocalSessions([payload, ...existing]);
+
+  if (!cloudOptIn) {
+    return { payload, synced: Promise.resolve<FirestoreSyncState>('local_only') };
+  }
+
+  const { db } = getFirebaseServices();
+  const user = await ensureAnonymousUser();
+  payload.uid = user?.uid ?? 'local-offline-session';
 
   if (!db || !user) {
     return { payload, synced: Promise.resolve<FirestoreSyncState>('local_only') };
@@ -42,26 +99,29 @@ export async function saveSanitizedSession(
 
   try {
     const ref = doc(db, COLLECTION_NAME, payload.id);
-    // Firestore rejects `undefined` field values (no ignoreUndefinedProperties); drop them so a Stage 2-only
-    // session (deepAudit undefined) persists instead of throwing. merge:true keeps previously stored fields.
     const data = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined));
     const synced = setDoc(ref, data, { merge: true }).then(
       (): FirestoreSyncState => 'synced',
       (): FirestoreSyncState => 'failed'
     );
     return { payload, synced };
-  } catch {
+  } catch (err) {
+    devDebug('sessionStore:save', err);
     return { payload, synced: Promise.resolve<FirestoreSyncState>('failed') };
   }
 }
 
 export async function listSanitizedSessions(): Promise<SanitizedFirestoreSession[]> {
+  const local = readLocalSessions();
+  if (!isCloudHistoryEnabled()) return local;
+
   const { db } = getFirebaseServices();
   const user = await ensureAnonymousUser();
   if (!db || !user) {
-    return [];
+    return local;
   }
 
+  let remote: SanitizedFirestoreSession[] = [];
   try {
     const q = query(
       collection(db, COLLECTION_NAME),
@@ -70,9 +130,9 @@ export async function listSanitizedSessions(): Promise<SanitizedFirestoreSession
       limit(12)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as SanitizedFirestoreSession);
-  } catch {
-    // Graceful fallback while composite index builds: query by uid only and sort locally
+    remote = snap.docs.map((d) => d.data() as SanitizedFirestoreSession);
+  } catch (err) {
+    devDebug('sessionStore:list', err);
     try {
       const fallbackQ = query(
         collection(db, COLLECTION_NAME),
@@ -80,29 +140,38 @@ export async function listSanitizedSessions(): Promise<SanitizedFirestoreSession
         limit(24)
       );
       const snap = await getDocs(fallbackQ);
-      return snap.docs
+      remote = snap.docs
         .map((d) => d.data() as SanitizedFirestoreSession)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, 12);
-    } catch {
-      return [];
+    } catch (fallbackErr) {
+      devDebug('sessionStore:listFallback', fallbackErr);
     }
   }
+
+  const byId = new Map<string, SanitizedFirestoreSession>();
+  for (const s of [...remote, ...local]) {
+    const prev = byId.get(s.id);
+    if (!prev || s.updatedAt > prev.updatedAt) byId.set(s.id, s);
+  }
+  return [...byId.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 12);
 }
 
 /**
- * Deletes one of the signed-in user's sessions. Like setDoc, deleteDoc applies to the local cache at once
- * and its Promise resolves on server acknowledgement, so the caller gets the server outcome separately.
- * firestore.rules only allow deleting your own documents.
+ * Deletes one of the signed-in user's sessions locally, and from Firestore when cloud history is enabled.
  */
 export async function deleteSanitizedSession(id: string): Promise<FirestoreSyncState> {
+  writeLocalSessions(readLocalSessions().filter((s) => s.id !== id));
+  if (!isCloudHistoryEnabled()) return 'local_only';
+
   const { db } = getFirebaseServices();
   const user = await ensureAnonymousUser();
   if (!db || !user) return 'local_only';
   try {
     await deleteDoc(doc(db, COLLECTION_NAME, id));
     return 'synced';
-  } catch {
+  } catch (err) {
+    devDebug('sessionStore:delete', err);
     return 'failed';
   }
 }

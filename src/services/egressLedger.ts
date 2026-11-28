@@ -34,10 +34,62 @@ let nextId = 1;
 let installed = false;
 const listeners = new Set<() => void>();
 let auditedTexts: string[] = [];
+let rawAuditedTexts: string[] = [];
 
-/** The store registers every text that passed Layer 3 (escaped as it appears inside a JSON body). */
+function devDebug(scope: string, err: unknown): void {
+  if (import.meta.env?.DEV) console.debug(`[veilbench:${scope}]`, err);
+}
+
+/** The store registers every text that passed Layer 3 (raw and JSON-escaped forms). */
 export function registerAuditedTexts(texts: string[]): void {
-  auditedTexts = texts.filter(t => t.length > 0).map(t => JSON.stringify(t).slice(1, -1));
+  rawAuditedTexts = texts.filter(t => t.length > 0);
+  auditedTexts = rawAuditedTexts.map(t => JSON.stringify(t).slice(1, -1));
+}
+
+/**
+ * Verifies an AI Logic JSON request body (VB-046):
+ * 1. At least one approved Layer 3 text is present, AND
+ * 2. Every user-text part in `contents[].parts[].text` or `inputs` is accounted for by an approved text
+ *    (or short fixed system/task framing), so no unapproved free-text field is smuggled alongside it.
+ */
+export function verifyAiLogicBody(bodyText: string, approvedTexts: readonly string[] = rawAuditedTexts): boolean {
+  if (!bodyText || approvedTexts.length === 0) return false;
+  try {
+    const parsed = JSON.parse(bodyText) as Record<string, unknown>;
+    const textParts: string[] = [];
+    const collect = (node: unknown) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) {
+        for (const item of node) collect(item);
+        return;
+      }
+      const obj = node as Record<string, unknown>;
+      if (typeof obj.text === 'string' && obj.text.trim().length > 0) textParts.push(obj.text);
+      if (typeof obj.envelope === 'string' && obj.envelope.trim().length > 0) textParts.push(obj.envelope);
+      for (const [k, v] of Object.entries(obj)) {
+        if (k === 'contents' || k === 'parts' || k === 'inputs') collect(v);
+      }
+    };
+    collect(parsed);
+    if (textParts.length === 0) return false;
+    // Every non-trivial text part must contain an approved Layer 3 payload and not carry massive unapproved text.
+    let matchedAny = false;
+    for (const part of textParts) {
+      const matched = approvedTexts.find(t => part.includes(t));
+      if (matched) {
+        matchedAny = true;
+        // Allow fixed task instruction framing around the approved payload, but reject large smuggled text.
+        const extraChars = part.length - matched.length;
+        if (extraChars > 4000) return false;
+      } else if (part.length > 1200) {
+        // An unapproved long free-text part was smuggled alongside the request.
+        return false;
+      }
+    }
+    return matchedAny;
+  } catch {
+    return auditedTexts.some(t => bodyText.includes(t));
+  }
 }
 
 export function getEgressEntries(): EgressEntry[] {
@@ -98,7 +150,7 @@ async function record(rawUrl: string, method: string, body: unknown): Promise<vo
   const channel = classifyHost(url.hostname);
   const sha256 = text !== null && text.length <= 2_000_000 ? await sha256OfString(text) : null;
   const carriesAuditedText = channel === 'ai_logic' && text !== null
-    ? auditedTexts.some(t => text.includes(t))
+    ? verifyAiLogicBody(text)
     : null;
   entries = [...entries, {
     id: nextId++, at: new Date().toISOString(), channel, host: url.hostname, path: url.pathname,
@@ -107,7 +159,7 @@ async function record(rawUrl: string, method: string, body: unknown): Promise<vo
   listeners.forEach(l => l());
 }
 
-/** Wraps fetch, XHR and sendBeacon once. Recording never blocks or alters the request. */
+/** Wraps fetch, XHR, sendBeacon, and PerformanceObserver resource timing once (VB-045 / VB-046). */
 export function installEgressLedger(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
@@ -117,12 +169,54 @@ export function installEgressLedger(): void {
     try {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
-      void record(url, method, init?.body ?? null);
-    } catch {
-      // never interfere with the request
+      if (init?.body !== undefined) {
+        void record(url, method, init.body);
+      } else if (input instanceof Request && method.toUpperCase() !== 'GET' && method.toUpperCase() !== 'HEAD') {
+        void input.clone().text().then(bodyText => record(url, method, bodyText), err => devDebug('egress:req', err));
+      } else {
+        void record(url, method, null);
+      }
+    } catch (err) {
+      devDebug('egress:fetch', err);
     }
     return originalFetch(input, init);
   };
+
+  // VB-045: Cross-check non-fetch external resources (fonts, scripts, images) via PerformanceObserver.
+  if (typeof PerformanceObserver !== 'undefined') {
+    try {
+      const observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const res = entry as PerformanceResourceTiming;
+          if (!res.name || res.initiatorType === 'fetch' || res.initiatorType === 'xmlhttprequest' || res.initiatorType === 'beacon') {
+            continue;
+          }
+          try {
+            const url = new URL(res.name, window.location.href);
+            if (url.origin === window.location.origin) continue;
+            const channel = classifyHost(url.hostname);
+            entries = [...entries, {
+              id: nextId++,
+              at: new Date().toISOString(),
+              channel,
+              host: url.hostname,
+              path: url.pathname,
+              method: 'GET',
+              bytes: Math.max(0, res.transferSize || res.encodedBodySize || 0),
+              sha256: null,
+              carriesAuditedText: null,
+            }].slice(-MAX_ENTRIES);
+            listeners.forEach(l => l());
+          } catch (err) {
+            devDebug('egress:perf-entry', err);
+          }
+        }
+      });
+      observer.observe({ type: 'resource', buffered: true });
+    } catch (err) {
+      devDebug('egress:perf-observer', err);
+    }
+  }
 
   const originalOpen = XMLHttpRequest.prototype.open;
   const originalSend = XMLHttpRequest.prototype.send;

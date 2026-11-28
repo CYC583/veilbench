@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useDialogA11y } from './useDialogA11y';
+import { ResidualRiskPanel } from './ResidualRiskPanel';
 import { getEgressEntries, subscribeEgress, type EgressEntry } from '../services/egressLedger';
 import type { PreFlightAssertion, VaultMap, ZeroLeakProof } from '../types/privacy';
 import type { SupportedLocale, WorkbenchDocument } from '../types/audit';
@@ -259,6 +260,9 @@ export function PayloadInspectorModal({
             <pre className="max-h-60 overflow-auto rounded-md border border-[#E2E5EA] bg-[#F1F3F5] p-3 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-[#141518]">
               {combinedSanitizedPayload}
             </pre>
+            <div className="mt-2">
+              <ResidualRiskPanel sanitizedPayload={combinedSanitizedPayload} locale={locale} />
+            </div>
             <div className="mt-2 rounded-md border border-[#0F766E]/30 bg-[#F0FDFA] p-3">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#0F766E]">
                 {t(UI.inspector.verifyTitle)}
