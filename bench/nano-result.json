@@ -1,5 +1,5 @@
 {
-  "completedAt": "2026-11-25T21:18:47.097Z",
+  "completedAt": "2026-11-29T15:36:15.606Z",
   "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
   "corpusSha256": "f6b245bdeecb4901ed8317f28dfebb5306a981d922c0d515446721610185ddac",
   "rows": [
@@ -8,140 +8,140 @@
       "total": 3,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 6748
+      "latencyMs": 5329
     },
     {
       "id": "quotation",
       "total": 3,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1945
+      "latencyMs": 2279
     },
     {
       "id": "change-order",
       "total": 3,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1504
+      "latencyMs": 1997
     },
     {
       "id": "statement",
       "total": 2,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1083
+      "latencyMs": 1268
     },
     {
       "id": "lease",
       "total": 3,
-      "missed": 1,
+      "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1470
+      "latencyMs": 1403
     },
     {
       "id": "referral",
       "total": 3,
-      "missed": 1,
+      "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1413
+      "latencyMs": 1430
     },
     {
       "id": "follow-up",
       "total": 3,
-      "missed": 1,
+      "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1497
+      "latencyMs": 1373
     },
     {
       "id": "lab",
       "total": 2,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1303
+      "latencyMs": 1241
     },
     {
       "id": "discharge",
       "total": 2,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1075
+      "latencyMs": 1093
     },
     {
       "id": "benefits",
       "total": 2,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1379
+      "latencyMs": 1098
     },
     {
       "id": "service-order",
       "total": 2,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1552
+      "latencyMs": 1078
     },
     {
       "id": "incident",
       "total": 2,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1194
+      "latencyMs": 896
     },
     {
       "id": "subscription",
       "total": 3,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1572
+      "latencyMs": 1299
     },
     {
       "id": "credit",
       "total": 3,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1340
+      "latencyMs": 1351
     },
     {
       "id": "support",
       "total": 2,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1510
+      "latencyMs": 939
     },
     {
       "id": "dispatch",
       "total": 2,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1290
+      "latencyMs": 1325
     },
     {
       "id": "consent",
       "total": 2,
       "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1325
+      "latencyMs": 1385
     },
     {
       "id": "transfer",
       "total": 2,
-      "missed": 1,
+      "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1316
+      "latencyMs": 1168
     },
     {
       "id": "itinerary",
       "total": 3,
-      "missed": 1,
+      "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1733
+      "latencyMs": 1390
     },
     {
       "id": "memo",
       "total": 3,
-      "missed": 1,
+      "missed": 0,
       "source": "ON_DEVICE",
-      "latencyMs": 1262
+      "latencyMs": 1030
     }
   ]
 }
