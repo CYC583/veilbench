@@ -34,7 +34,7 @@ cat > dist/RELEASE_NOTES.md <<EOF
 Hybrid AI contract & quote auditor built for the Firebase **#BuildHybridAI** Hackathon.
 
 - **Live Demo:** https://veilbench-hybrid-ai.web.app/
-- **Demo Video (≤ 3 min, English):** [[YC-FILL: public YouTube URL of the demo video]]
+- **Demo Video (≤ 3 min, English + 繁體中文 CC):** https://www.youtube.com/watch?v=gqxMf504iVQ
 - **Judges' Rubric Map:** [docs/JUDGES.md](https://github.com/CYC583/veilbench/blob/${TAG}/docs/JUDGES.md)
 
 ## Attached Artifacts

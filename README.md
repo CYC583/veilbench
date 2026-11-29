@@ -7,7 +7,7 @@
 [![Firebase AI Logic](https://img.shields.io/badge/Firebase-AI_Logic-B45309.svg)](https://firebase.google.com/docs/ai-logic)
 
 - **Live demo (no login, 3-minute judge path):** https://veilbench-hybrid-ai.web.app/ → click **Run the 30-second demo**
-- **Demo video (≤ 3 min, English):** [[YC-FILL: public YouTube URL of the demo video]]
+- **Demo video (≤ 3 min, English + 繁體中文 CC):** https://www.youtube.com/watch?v=gqxMf504iVQ
 - **Judges' rubric-to-code map:** [`docs/JUDGES.md`](./docs/JUDGES.md) · **Threat model:** [`docs/THREAT_MODEL.md`](./docs/THREAT_MODEL.md) · **Leak benchmark:** [`docs/BENCHMARK.md`](./docs/BENCHMARK.md)
 - **Why Hybrid (3 facts):** (1) Raw text & scan pixels are masked on-device via Gemini Nano (`ONLY_ON_DEVICE`) + deterministic rules (**50/50** on the public 20-doc leak benchmark, up from 35/50 baseline, with Nano adding semantic recall for unlabeled entities and **0 cloud calls**); (2) Split-Knowledge sends only coarse relations (`[MONEY_AMOUNT_1] > [MONEY_AMOUNT_3]`, `5–15%`) to Cloud Gemini (`PREFER_IN_CLOUD`) and computes exact `$6,000 (12.5%)` + **Contract v1 vs v2 Local Redline Diff** + **On-Device Safety Score & Clause Risk Heatmap** locally; (3) Offline Stage 2 runs on-device without a network.
 - **Platforms:** Web (Chrome, Gemini Nano via Firebase AI Logic) and iOS ([VeilBench Pocket](./ios/README.md), Apple Foundation Models via Firebase AI Logic)

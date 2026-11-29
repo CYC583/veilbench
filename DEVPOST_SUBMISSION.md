@@ -139,7 +139,7 @@ Detection is best effort; every outbound byte is shown and checked before sendin
 
 - Live demo: https://veilbench-hybrid-ai.web.app/
 - Repository (Apache-2.0): https://github.com/CYC583/veilbench
-- Video (≤ 3 min, English): [[YC-FILL: public YouTube URL of the demo video]]
+- Video (≤ 3 min, English + 繁體中文 CC): https://www.youtube.com/watch?v=gqxMf504iVQ
 
 ## Built With
 
