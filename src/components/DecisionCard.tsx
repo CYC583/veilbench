@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
-import { Check, Cloud, Copy, Cpu, Database, Mail, ShieldCheck, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Cloud, Copy, Cpu, Database, Flame, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import type { DecisionCard as DecisionCardModel } from '../core/decisionCard';
+import { scanClauseRiskHeatmap } from '../core/clauseHeatmap';
+import { buildMultiToneReplies, type EmailTone } from '../core/emailVariants';
 import { pctBucket } from '../core/relationalHints';
 import { UI, translator } from '../i18n/ui';
 import type { AppCheckUiStatus } from '../config/firebase';
 import type { ResultOriginBadge } from '../types/hybrid';
-import type { DeepAuditResult, SupportedLocale, TriageResult } from '../types/audit';
+import type { DeepAuditResult, SupportedLocale, TriageResult, WorkbenchDocument } from '../types/audit';
 import type { ParallelRunState } from '../state/useWorkbenchStore';
 
 export interface DecisionCardProps {
   card: DecisionCardModel | null;
+  documents?: WorkbenchDocument[];
   triage: TriageResult | null;
   deepAudit: DeepAuditResult | null;
   parallelRun: ParallelRunState | null;
@@ -113,8 +116,29 @@ function TimerRow(props: {
 export function DecisionCard(props: DecisionCardProps) {
   const t = translator(props.locale);
   const [copied, setCopied] = useState(false);
+  const [emailTone, setEmailTone] = useState<EmailTone>('firm');
   const { card, deepAudit, parallelRun } = props;
   const running = props.triageRunning || props.deepRunning;
+
+  const heatmapSpans = useMemo(() => {
+    const rawCombined = (props.documents ?? []).map((d) => d.rawText).join('\n');
+    if (!rawCombined) return [];
+    const seen = new Set<string>();
+    return scanClauseRiskHeatmap(rawCombined).filter((s) => {
+      const k = `${s.category}:${s.matchedText.toLowerCase()}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [props.documents]);
+
+  const safetyScore = useMemo(() => {
+    const highHeat = heatmapSpans.filter((s) => s.severity === 'high').length;
+    const medHeat = heatmapSpans.filter((s) => s.severity === 'medium').length;
+    const highClauses = card?.clausesToFix.filter((c) => c.severity === 'high').length ?? 0;
+    const gapPenalty = card?.gap ? Math.min(25, Math.round(card.gap.pct * 1.4)) : 0;
+    return Math.max(12, Math.min(98, 100 - highHeat * 18 - medHeat * 10 - highClauses * 8 - gapPenalty));
+  }, [card, heatmapSpans]);
 
   if (!card && !running) {
     return (
@@ -145,9 +169,11 @@ export function DecisionCard(props: DecisionCardProps) {
   }
 
   const verdict = card ? VERDICT[card.verdict] : null;
-  const email = deepAudit?.playbook.readyToSendEmailSanitized
+  const baseEmail = deepAudit?.playbook.readyToSendEmailSanitized
     ? props.rehydrateLocal(deepAudit.playbook.readyToSendEmailSanitized)
     : '';
+  const toneReplies = baseEmail ? buildMultiToneReplies(baseEmail) : null;
+  const email = toneReplies ? toneReplies[emailTone] : '';
   const isCached = Boolean(deepAudit?.cachedParts?.length);
   const gap = card?.gap ?? null;
 
@@ -257,6 +283,54 @@ export function DecisionCard(props: DecisionCardProps) {
             </p>
           ) : null}
 
+          {heatmapSpans.length > 0 && (
+            <div
+              data-testid="clause-risk-heatmap"
+              className="rounded-md border border-[#E2E5EA] bg-[#F8F9FA] p-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#141518]">
+                  <Flame className="h-3.5 w-3.5 text-[#BE123C]" />
+                  <span>{t(UI.decision.safetyScoreLabel)}</span>
+                </span>
+                <span
+                  data-testid="safety-score-value"
+                  className={`font-mono text-[13px] font-bold tabular-nums ${
+                    safetyScore < 45 ? 'text-[#BE123C]' : safetyScore < 75 ? 'text-[#B45309]' : 'text-[#0F766E]'
+                  }`}
+                >
+                  {safetyScore} / 100
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E2E5EA]">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    safetyScore < 45 ? 'bg-[#BE123C]' : safetyScore < 75 ? 'bg-[#D97706]' : 'bg-[#0F766E]'
+                  }`}
+                  style={{ width: `${safetyScore}%` }}
+                />
+              </div>
+              <p className="mt-2 font-mono text-[10px] uppercase tracking-wider text-[#5C626E]">
+                {t(UI.decision.heatmapTitle)}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {heatmapSpans.slice(0, 6).map((span) => (
+                  <span
+                    key={span.id}
+                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10.5px] font-medium ${
+                      span.severity === 'high'
+                        ? 'border border-[#BE123C]/30 bg-[#FFF1F2] text-[#9F1239]'
+                        : 'border border-[#B45309]/30 bg-[#FFFBEB] text-[#92400E]'
+                    }`}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${dot[span.severity]}`} aria-hidden />
+                    <span>{span.label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {card && card.clausesToFix.length > 0 && (
             <div>
               <p className="text-[12px] font-medium text-[#141518]">
@@ -304,9 +378,32 @@ export function DecisionCard(props: DecisionCardProps) {
 
           {email ? (
             <div className="rounded-md border border-[#E2E5EA]">
-              <p className="border-b border-[#E2E5EA] px-3 py-1.5 text-[12px] font-medium text-[#141518]">
-                {t(UI.decision.emailTitle)}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E5EA] px-3 py-1.5">
+                <p className="text-[12px] font-medium text-[#141518]">
+                  {t(UI.decision.emailTitle)}
+                </p>
+                <div className="inline-flex rounded border border-[#E2E5EA] bg-[#F8F9FA] p-0.5 text-[11px]" role="group">
+                  {(['firm', 'friendly', 'short'] as const).map((tone) => (
+                    <button
+                      key={tone}
+                      type="button"
+                      data-testid={`email-tone-${tone}`}
+                      onClick={() => setEmailTone(tone)}
+                      className={`rounded px-2 py-0.5 font-medium transition-colors ${
+                        emailTone === tone
+                          ? 'bg-[#0F766E] text-white'
+                          : 'text-[#5C626E] hover:text-[#141518]'
+                      }`}
+                    >
+                      {tone === 'firm'
+                        ? t(UI.decision.toneFirm)
+                        : tone === 'friendly'
+                          ? t(UI.decision.toneFriendly)
+                          : t(UI.decision.toneShort)}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <p className="max-h-[132px] overflow-y-auto whitespace-pre-wrap px-3 py-2 text-[12.5px] leading-relaxed text-[#141518]">
                 {email}
               </p>

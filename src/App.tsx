@@ -303,6 +303,7 @@ export function App() {
         {state.documents.length > 0 && (
           <DecisionCard
             card={state.decisionCard}
+            documents={state.documents}
             triage={state.triage}
             deepAudit={state.deepAudit}
             parallelRun={state.parallelRun}

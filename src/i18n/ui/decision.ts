@@ -42,4 +42,9 @@ export const decision = {
   copy: { en: 'Copy', zh: '複製' },
   openInMail: { en: 'Open in mail', zh: '用郵件開啟' },
   verify: { en: 'Verify what left this device', zh: '自己驗證送出了什麼' },
+  safetyScoreLabel: { en: 'On-Device Contract Safety Score', zh: '本機合約安全評分' },
+  heatmapTitle: { en: 'Instant Clause Risk Heatmap (0 bytes sent)', zh: '即時條款風險熱區（送出 0 bytes）' },
+  toneFirm: { en: 'Firm', zh: '強硬守底線' },
+  toneFriendly: { en: 'Friendly', zh: '委婉協商' },
+  toneShort: { en: 'Short', zh: '極簡直球' },
 } satisfies Record<string, Msg | MsgFn<never[]>>;

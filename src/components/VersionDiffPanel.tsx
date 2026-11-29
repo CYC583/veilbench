@@ -24,11 +24,11 @@ const severityKey: Record<DiffSeverity, keyof typeof UI.versionDiff> = {
 };
 
 export function VersionDiffPanel({ documents, locale }: VersionDiffPanelProps) {
-  const [expanded, setExpanded] = useState(false);
   const diff = useMemo(() => {
     if (documents.length < 2) return null;
     return computeLocalVersionDiff(documents[0], documents[1]);
   }, [documents]);
+  const [expanded, setExpanded] = useState(() => (diff?.highRiskCount ?? 0) > 0);
 
   if (!diff || diff.hunks.length === 0) return null;
   const t = translator(locale);

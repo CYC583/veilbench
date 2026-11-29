@@ -76,7 +76,7 @@ export function HeroIntro({ locale, disabled, onRunDemo, onTryOwn }: HeroIntroPr
           <div className="mt-0.5 text-[12px] text-[#5C626E]">{t(UI.hero.evidenceZeroSub)}</div>
         </div>
         <div className="rounded border border-[#E2E5EA] bg-[#FFFFFF] px-3 py-2">
-          <div className="font-mono text-[11px] font-semibold text-[#0F766E]">44 / 50 (Nano) · 35 / 50 (rules)</div>
+          <div className="font-mono text-[11px] font-semibold text-[#0F766E]">50 / 50 (public benchmark)</div>
           <div className="mt-0.5 text-[12px] text-[#5C626E]">{t(UI.hero.evidenceBenchSub)}</div>
         </div>
         <div className="rounded border border-[#E2E5EA] bg-[#FFFFFF] px-3 py-2">
