@@ -68,6 +68,7 @@ export function PayloadInspectorModal({
   const [simulatedAssertion, setSimulatedAssertion] = useState<PreFlightAssertion | null>(null);
   const ledger = useSyncExternalStore(subscribeEgress, getEgressEntries, getEgressEntries);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   useDialogA11y(dialogRef, isOpen, onClose);
   if (!isOpen) return null;
 
@@ -79,6 +80,7 @@ export function PayloadInspectorModal({
   const runSimulatedAttack = (injectedSnippet: string) => {
     const poisoned = `${combinedSanitizedPayload}\n${injectedSnippet}`;
     setSimulatedAssertion(assertPayloadZeroLeak(poisoned, vault));
+    scrollBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -115,7 +117,7 @@ export function PayloadInspectorModal({
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div ref={scrollBodyRef} className="flex-1 space-y-4 overflow-y-auto p-5">
           <div
             className={`rounded-md border p-3.5 ${
               passed
@@ -396,6 +398,7 @@ export function PayloadInspectorModal({
                     onClick={() => {
                       setSimulatedAssertion(null);
                       onTryLeak();
+                      scrollBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="inline-flex min-h-[36px] items-center rounded-md border border-[#BE123C]/40 bg-[#FFFFFF] px-3 text-[12px] font-medium text-[#BE123C] hover:bg-[#FFF1F2] sm:min-h-[32px]"
                   >

@@ -27,8 +27,8 @@ export interface LocalVersionDiff {
 }
 
 const HIGH_PAYMENT_RE = /\b(?:net[- ]?(?:60|90|120)|no deposit|0% upfront|penalty|late fee|deducted automatically|upon final written acceptance)\b|尾款|違約金|不付訂金/i;
-const PAYMENT_RE = /\b(?:net[- ]?\d+|deposit|upfront|payment|invoice|milestone|retainer)\b|付款|訂金|頭期款|發票/i;
-const HIGH_IP_RE = /\b(?:irrevocably assigns|work made for hire|pre-existing|worldwide|perpetual|all right, title, and interest|background ip)\b|全面讓與|智慧財產權.*讓與|永久.*授權/i;
+const PAYMENT_RE = /\b(?:net[- ]?\d+|deposit|upfront|payment|invoice|milestone)\b|付款|訂金|頭期款|發票/i;
+const HIGH_IP_RE = /\b(?:irrevocably assigns|work made for hire|pre-existing|perpetual|all right, title, and interest|background ip)\b|全面讓與|智慧財產權.*讓與|永久.*授權/i;
 const IP_RE = /\b(?:intellectual property|ip|license|copyright|deliverables|ownership)\b|智慧財產|著作權|授權/i;
 const HIGH_LIABILITY_RE = /\b(?:unlimited (?:personal )?liability|consequential damages|non-compete|indemnify|sole discretion|auto-?renew)\b|無限責任|競業禁止|自動續約|賠償/i;
 const LIABILITY_RE = /\b(?:liability|indemnif|termination|warranty|dispute|governing law)\b|責任|終止|違約|爭議/i;
