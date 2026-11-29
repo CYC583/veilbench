@@ -12,3 +12,4 @@ export * from './relationalHints';
 export * from './outboundEnvelope';
 export * from './outputGuard';
 export * from './decisionCard';
+export * from './versionDiff';

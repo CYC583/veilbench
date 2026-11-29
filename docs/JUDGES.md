@@ -52,4 +52,4 @@
 | :--- | :--- |
 | **Real freelancer pain point** (sourced Freelancers Union & IPSE nonpayment data; Harmonic Security Shadow AI legal leak data) | [`DEVPOST_SUBMISSION.md`](../DEVPOST_SUBMISSION.md) |
 | **Zero-setup, zero-login, free-tier (Spark) architecture** + bilingual EN/zh-TW + Big5/UTF-8 intake + Chrome extension + WebMCP | [`docs/ops/QUOTA_LOG.md`](./ops/QUOTA_LOG.md), [`extension/`](../extension/), [`src/integrations/agentSurface.ts`](../src/integrations/agentSurface.ts) |
-| **User testing results** | [[YC-FILL: A8 freelancer test summary and link once completed]] |
+| **Real-device verification** | Verified on Mac Chrome 158 with real on-device Gemini Nano (online + offline) and Cloud-safe mode ([`docs/submission/NANO_CHECKLIST.md`](./submission/NANO_CHECKLIST.md)) |

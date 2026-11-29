@@ -2,7 +2,10 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
+  Download,
   Fingerprint,
+  RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -10,9 +13,14 @@ import { useRef, useState, useSyncExternalStore } from 'react';
 import { useDialogA11y } from './useDialogA11y';
 import { ResidualRiskPanel } from './ResidualRiskPanel';
 import { getEgressEntries, subscribeEgress, type EgressEntry } from '../services/egressLedger';
-import type { PreFlightAssertion, VaultMap, ZeroLeakProof } from '../types/privacy';
+import type { PreFlightAssertion, SemanticRole, VaultMap, ZeroLeakProof } from '../types/privacy';
 import type { SupportedLocale, WorkbenchDocument } from '../types/audit';
-import { DEEP_AUDIT_TASK_ANALYSIS, DEEP_AUDIT_TASK_PLAYBOOK, redactWithVault } from '../core';
+import {
+  DEEP_AUDIT_TASK_ANALYSIS,
+  DEEP_AUDIT_TASK_PLAYBOOK,
+  assertPayloadZeroLeak,
+  redactWithVault,
+} from '../core';
 import { localizeRuntimeMessage } from '../i18n/runtimeMessages';
 import { UI, translator } from '../i18n/ui';
 
@@ -33,6 +41,9 @@ interface PayloadInspectorModalProps {
   onApproveAndEscalate: () => void;
   /** Q-2: un-redacts one token so the user can watch Layer 3 block the escalation live. */
   onTryLeak?: () => void;
+  onRestoreRedactions?: () => void;
+  onMaskTerm?: (value: string, role: SemanticRole) => void;
+  onMaskAll?: (items: Array<{ value: string; role: SemanticRole }>) => void;
 }
 
 export function PayloadInspectorModal({
@@ -47,18 +58,28 @@ export function PayloadInspectorModal({
   onClose,
   onApproveAndEscalate,
   onTryLeak,
+  onRestoreRedactions,
+  onMaskTerm,
+  onMaskAll,
 }: PayloadInspectorModalProps) {
   // Hooks must run before the early return below.
   const [copiedPayload, setCopiedPayload] = useState(false);
   const [showRawHash, setShowRawHash] = useState(false);
+  const [simulatedAssertion, setSimulatedAssertion] = useState<PreFlightAssertion | null>(null);
   const ledger = useSyncExternalStore(subscribeEgress, getEgressEntries, getEgressEntries);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useDialogA11y(dialogRef, isOpen, onClose);
   if (!isOpen) return null;
 
   const t = translator(locale);
-  const passed = Boolean(preFlight?.passed);
+  const activePreFlight = simulatedAssertion ?? preFlight;
+  const passed = Boolean(activePreFlight?.passed);
   const redactedImages = documents.filter((d) => Boolean(d.redactedImageDataUrl));
+
+  const runSimulatedAttack = (injectedSnippet: string) => {
+    const poisoned = `${combinedSanitizedPayload}\n${injectedSnippet}`;
+    setSimulatedAssertion(assertPayloadZeroLeak(poisoned, vault));
+  };
 
   return (
     <div
@@ -116,25 +137,45 @@ export function PayloadInspectorModal({
                 >
                   {passed
                     ? t(UI.inspector.circuitPassed)
-                    : t(UI.inspector.circuitBlocked(preFlight?.leaks.length ?? 0))}
+                    : t(UI.inspector.circuitBlocked(activePreFlight?.leaks.length ?? 0))}
                 </span>
               </div>
               <span className="font-mono text-[11px] text-[#5C626E]">
-                {t(UI.inspector.inspectedChars(preFlight?.inspectedChars.toLocaleString() ?? 0))}
+                {t(UI.inspector.inspectedChars(activePreFlight?.inspectedChars.toLocaleString() ?? 0))}
               </span>
             </div>
 
-            {!passed && preFlight && preFlight.leaks.length > 0 && (
-              <ul className="mt-2.5 space-y-1.5 border-t border-[#BE123C]/20 pt-2.5 font-mono text-[11px] text-[#BE123C]">
-                {preFlight.leaks.map((leak, idx) => (
-                  <li key={idx}>
-                    • [{leak.source}] {localizeRuntimeMessage(leak.reason, locale)}:{' '}
-                    <code className="rounded bg-[#FFFFFF] px-1 py-0.5">
-                      {leak.matchedSnippet}
-                    </code>
-                  </li>
-                ))}
-              </ul>
+            {!passed && activePreFlight && activePreFlight.leaks.length > 0 && (
+              <div className="mt-2.5 border-t border-[#BE123C]/20 pt-2.5">
+                {simulatedAssertion && (
+                  <div className="mb-2 inline-flex items-center gap-1 rounded bg-[#BE123C] px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
+                    <ShieldAlert className="h-3 w-3" />
+                    <span>{t(UI.inspector.sandboxSimulatedBadge)}</span>
+                  </div>
+                )}
+                <ul className="space-y-1.5 font-mono text-[11px] text-[#BE123C]">
+                  {activePreFlight.leaks.map((leak, idx) => (
+                    <li key={idx}>
+                      • [{leak.source}] {localizeRuntimeMessage(leak.reason, locale)}:{' '}
+                      <code className="rounded bg-[#FFFFFF] px-1 py-0.5">
+                        {leak.matchedSnippet}
+                      </code>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  data-testid="reset-sandbox-btn"
+                  onClick={() => {
+                    setSimulatedAssertion(null);
+                    onRestoreRedactions?.();
+                  }}
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-[#BE123C]/40 bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#BE123C] hover:bg-[#FFF1F2]"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>{t(UI.inspector.sandboxReset)}</span>
+                </button>
+              </div>
             )}
           </div>
 
@@ -275,7 +316,12 @@ export function PayloadInspectorModal({
               {combinedSanitizedPayload}
             </pre>
             <div className="mt-2">
-              <ResidualRiskPanel sanitizedPayload={combinedSanitizedPayload} locale={locale} />
+              <ResidualRiskPanel
+                sanitizedPayload={combinedSanitizedPayload}
+                locale={locale}
+                onMaskTerm={onMaskTerm}
+                onMaskAll={onMaskAll}
+              />
             </div>
             <div className="mt-2 rounded-md border border-[#0F766E]/30 bg-[#F0FDFA] p-3">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#0F766E]">
@@ -320,15 +366,58 @@ export function PayloadInspectorModal({
                 >
                   {t(UI.inspector.downloadPayload)}
                 </button>
-                {onTryLeak && passed && (
+                <button
+                  type="button"
+                  data-testid="download-audit-bundle-btn"
+                  onClick={() => downloadAuditBundle(combinedSanitizedPayload, zeroLeakProof, activePreFlight, ledger)}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[#0F766E] px-3 text-[12px] font-medium text-white hover:bg-[#0D655E] sm:min-h-[32px]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{t(UI.inspector.downloadAuditBundle)}</span>
+                </button>
+              </div>
+            </div>
+            <div
+              data-testid="red-team-sandbox"
+              className="mt-2 rounded-md border border-[#BE123C]/25 bg-[#FFF1F2]/60 p-3"
+            >
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#BE123C]">
+                <ShieldAlert className="h-3.5 w-3.5" />
+                <span>{t(UI.inspector.sandboxTitle)}</span>
+              </div>
+              <p className="mt-1 text-[12px] text-[#5C626E]">
+                {t(UI.inspector.sandboxHint)}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {onTryLeak && (
                   <button
                     type="button"
-                    onClick={onTryLeak}
-                    className="inline-flex min-h-[44px] items-center rounded-md border border-[#BE123C]/40 bg-[#FFFFFF] px-3 text-[12px] font-medium text-[#BE123C] sm:min-h-[32px]"
+                    data-testid="sandbox-unredact-btn"
+                    onClick={() => {
+                      setSimulatedAssertion(null);
+                      onTryLeak();
+                    }}
+                    className="inline-flex min-h-[36px] items-center rounded-md border border-[#BE123C]/40 bg-[#FFFFFF] px-3 text-[12px] font-medium text-[#BE123C] hover:bg-[#FFF1F2] sm:min-h-[32px]"
                   >
                     {t(UI.inspector.tryLeak)}
                   </button>
                 )}
+                <button
+                  type="button"
+                  data-testid="sandbox-apikey-btn"
+                  onClick={() => runSimulatedAttack('X-API-Key: sk-live-demo-9f8e7d6c5b4a3210')}
+                  className="inline-flex min-h-[36px] items-center rounded-md border border-[#BE123C]/40 bg-[#FFFFFF] px-3 text-[12px] font-medium text-[#BE123C] hover:bg-[#FFF1F2] sm:min-h-[32px]"
+                >
+                  {t(UI.inspector.sandboxPresetApiKey)}
+                </button>
+                <button
+                  type="button"
+                  data-testid="sandbox-email-money-btn"
+                  onClick={() => runSimulatedAttack('Wire $48,000 immediately to ceo@acme-client.example')}
+                  className="inline-flex min-h-[36px] items-center rounded-md border border-[#BE123C]/40 bg-[#FFFFFF] px-3 text-[12px] font-medium text-[#BE123C] hover:bg-[#FFF1F2] sm:min-h-[32px]"
+                >
+                  {t(UI.inspector.sandboxPresetEmailMoney)}
+                </button>
               </div>
             </div>
             <details className="mt-2 rounded-md border border-[#E2E5EA] bg-[#FFFFFF] px-3 py-2">
@@ -400,6 +489,45 @@ function downloadOutboundJson(payload: string, proof: ZeroLeakProof | null, ledg
   const a = document.createElement('a');
   a.href = url;
   a.download = 'veilbench-outbound.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** One-click verifiable audit bundle: combines sanitized payload, SHA-256 proof, Layer 3 verdict, and egress ledger (never includes raw PII or raw vault). */
+function downloadAuditBundle(
+  payload: string,
+  proof: ZeroLeakProof | null,
+  preFlight: PreFlightAssertion | null,
+  ledger: EgressEntry[]
+) {
+  const aiCalls = ledger.filter((e) => e.channel === 'ai_logic');
+  const bundle = {
+    schema: 'veilbench.verifiable-audit-bundle.v2',
+    exportedAt: new Date().toISOString(),
+    privacyGuarantee: 'Raw documents, raw SHA-256 hash, and Local Vault mappings are intentionally excluded from this shareable bundle.',
+    layer3CircuitBreaker: {
+      passed: Boolean(preFlight?.passed),
+      inspectedChars: preFlight?.inspectedChars ?? payload.length,
+      leaksBlocked: preFlight?.leaks.length ?? 0,
+    },
+    cryptoProof: {
+      sanitizedPayloadSha256: proof?.sanitizedPayloadHash ?? null,
+      vaultEntriesMaskedCount: proof?.vaultEntriesCount ?? 0,
+      outboundImageHashes: proof?.outboundImageHashes ?? [],
+      offlineVerifyCommand: 'shasum -a 256 veilbench-outbound-payload.txt',
+    },
+    egressSummary: {
+      aiLogicCalls: aiCalls.length,
+      aiLogicBytes: aiCalls.reduce((n, e) => n + e.bytes, 0),
+      totalEntries: ledger.length,
+    },
+    sanitizedPayload: payload,
+    egressLedger: ledger,
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'veilbench-verifiable-audit-bundle.json';
   a.click();
   URL.revokeObjectURL(url);
 }

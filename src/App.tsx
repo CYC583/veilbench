@@ -16,6 +16,7 @@ import { DecisionCard } from './components/DecisionCard';
 import { HeroIntro } from './components/HeroIntro';
 import { RelayOpener } from './components/RelayOpener';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { VersionDiffPanel } from './components/VersionDiffPanel';
 import {
   READY_MESSAGE,
   parseIntakeMessage,
@@ -316,6 +317,10 @@ export function App() {
           />
         )}
 
+        {state.documents.length >= 2 && (
+          <VersionDiffPanel documents={state.documents} locale={state.locale} />
+        )}
+
         {activeDoc && (
           <PrivacyDiffPane
             document={activeDoc}
@@ -380,6 +385,9 @@ export function App() {
         onClose={() => actions.setIsInspectorOpen(false)}
         onApproveAndEscalate={() => void actions.executeDeepAudit()}
         onTryLeak={() => void actions.tryLeak()}
+        onRestoreRedactions={() => void actions.restoreAllRedactions()}
+        onMaskTerm={(val, role) => void actions.addCustomTerm(val, role)}
+        onMaskAll={(items) => void actions.addCustomTermsBatch(items)}
       />
 
       <SessionHistoryDrawer

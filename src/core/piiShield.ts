@@ -169,6 +169,8 @@ const patterns: ReadonlyArray<[SemanticRole, RegExp]> = [
   // VB-052: URLs (preserve domain, mask identifying path) and social @handles.
   ['OTHER_PII', /(?<![\w@])(?:https?:\/\/)?(?:www\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|org|net|io|dev|app|co|me|ai|edu|gov|tw|uk|de|fr|jp|ca|au|info|biz)\/([A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]*[A-Za-z0-9_~/%=-])/gi],
   ['OTHER_PII', /(?<![\w.+-])(@[A-Za-z0-9_][A-Za-z0-9_.-]{1,30}[A-Za-z0-9_])(?![\w.@])/g],
+  // Structured hyphenated reference / itinerary / order IDs (e.g. REF-ITIN-019, CASE-2026-004).
+  ['ID_NUMBER', /\b(?:[A-Z]{2,6}-){2}\d{3,8}\b/g],
 ];
 
 /**
@@ -221,7 +223,7 @@ const capWord = `[\\p{Lu}][\\p{L}\\d&'.-]*`;
 const personWord = `[\\p{Lu}][\\p{Ll}'-]+`;
 const personName = `${personWord}(?:[ \\t]+[\\p{Lu}]\\.)?(?:[ \\t]+${personWord}){1,2}`;
 const orgSuffix = `(?:LLC|L\\.L\\.C\\.|Inc\\.?|INC\\.?|Incorporated|Ltd\\.?|LTD\\.?|Limited|Corp\\.?|CORP\\.?|Corporation|GmbH|PLC|LLP)`;
-const softOrgSuffix = `(?:Studios?|Labs?|Agency|Partners|Group|Associates|Consulting|Ventures|Holdings|Solutions|Technologies|Collective|Foundation|Institute|Clinic|Hospital)`;
+const softOrgSuffix = `(?:Studios?|Labs?|Agency|Partners|Group|Associates|Consulting|Ventures|Holdings|Solutions|Technologies|Collective|Foundation|Institute|Clinic|Hospital|Workshops?|Works|Cooperative|Co-op|Assembly|Guild|Enterprises?|Systems|Industries)`;
 const cjkOrgSuffix = `(?:股份有限公司|有限公司|有限責任公司|企業社|工作室|事務所|商行|公司)`;
 const cjkName = `[\\u4e00-\\u9fff]{2,4}`;
 const cjkParty = `[\\u4e00-\\u9fff][\\u4e00-\\u9fffA-Za-z0-9]{1,20}?${cjkOrgSuffix}|${cjkName}(?![\\u4e00-\\u9fff])`;
@@ -255,7 +257,8 @@ const latinNameStopwords = new Set([
 const contextualPatterns: ReadonlyArray<[SemanticRole, RegExp]> = [
   ['PARTY_CLIENT', new RegExp(`(${capWord}(?:[ \\t]+${capWord}){0,5})[ \\t]*\\([ \\t]*["“](?:Client|Customer|Company|Buyer|Licensee)["”]`, 'gu')],
   ['PARTY_CONTRACTOR', new RegExp(`(${capWord}(?:[ \\t]+${capWord}){0,5})[ \\t]*\\([ \\t]*["“](?:Contractor|Consultant|Vendor|Supplier|Provider|Licensor|Seller)["”]`, 'gu')],
-  ['PERSON_NAME', new RegExp(`\\b(?:Client Representative|Representative|represented by|Contractor|Patient|Account Owner|Attention|Attn|Ordering (?:MD|Physician)|[Ss]igned by|[Pp]repared for|From|Sender|Recipient)[ \\t]*:?[ \\t]+(?:Dr\\.[ \\t]+)?(${personName})`, 'gu')],
+  ['PERSON_NAME', new RegExp(`\\b(?:Client Representative|Representative|[Rr]epresented by|Contractor|Patient|Account Owner|Attention|Attn|Ordering (?:MD|Physician)|[Ss]igned by|[Pp]repared for|[Rr]equested by|[Rr]eviewed by|[Aa]pproved by|[Aa]ssigned to|[Aa]sk for|Beneficiary|Passenger|Reviewer|On-call engineer|From|Sender|Recipient)[ \\t]*:?[ \\t]+(?:Dr\\.[ \\t]+)?(${personName})`, 'gu')],
+  ['PERSON_NAME', new RegExp(`\\b(?:Referral|Order|Claim|Booking)[ \\t]+[A-Z0-9-]{4,}[ \\t]+for[ \\t]+(?:Dr\\.[ \\t]+)?(${personName})`, 'gu')],
   ['PERSON_NAME', new RegExp(`\\bDr\\.[ \\t]+(${personName.replace('{1,2}', '{0,2}')})`, 'gu')],
   ['ORGANIZATION', new RegExp(`\\b([\\p{Lu}][\\p{L}&'-]*(?:[ \\t]+[\\p{Lu}][\\p{L}&'-]*){0,4}[ \\t]+${orgSuffix})(?![\\p{L}])`, 'gu')],
   // Labeled street addresses: the value must contain a digit and ends at a column separator or line end.

@@ -14,6 +14,7 @@ import { nanoSetup } from './nanoSetup';
 import { privacyDiff } from './privacyDiff';
 import { stepper } from './stepper';
 import { telemetry } from './telemetry';
+import { versionDiff } from './diff';
 import { workbench } from './workbench';
 
 export const UI = {
@@ -28,6 +29,7 @@ export const UI = {
   privacyDiff,
   stepper,
   telemetry,
+  versionDiff,
   workbench,
 };
 

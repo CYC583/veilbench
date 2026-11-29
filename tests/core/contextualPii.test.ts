@@ -82,6 +82,7 @@ describe('every sample pack is zero-leak without Gemini Nano', () => {
     sample_medical_lab: ['David K. Lin', 'Priya Nair', '742 Market St', 'MRN-884920', '1988-07-14',
       '2026-11-20', '+1-415-555-0148'],
     sample_saas_invoice: ['Hannah Park', 'CloudGrid Analytics Inc.', 'hannah.park@meridian-ops.example', 'AIza'],
+    sample_version_diff: ['Aster Studio LLC', 'Claire Novak', 'Jordan Reyes', 'c.novak@aster-studio.example', '$36,000', '$30,000'],
   };
   it.each(SAMPLE_PACKS.map(p => [p.id, p] as const))('%s', (id, pack) => {
     const { results, vault } = runPack(pack.documents);

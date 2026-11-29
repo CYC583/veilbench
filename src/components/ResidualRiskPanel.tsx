@@ -8,6 +8,7 @@ interface ResidualRiskPanelProps {
   sanitizedPayload: string;
   locale: SupportedLocale;
   onMaskTerm?: (value: string, role: SemanticRole) => void;
+  onMaskAll?: (items: Array<{ value: string; role: SemanticRole }>) => void;
 }
 
 function suggestedRole(kind: ResidualRiskWarning['kind']): SemanticRole {
@@ -20,7 +21,7 @@ function suggestedRole(kind: ResidualRiskWarning['kind']): SemanticRole {
  * VB-055: Displays heuristic residual-risk items still visible in the sanitized outbound payload
  * (remaining 4+ digit numbers, Title Case phrases, or @ fragments) with optional one-click masking.
  */
-export function ResidualRiskPanel({ sanitizedPayload, locale, onMaskTerm }: ResidualRiskPanelProps) {
+export function ResidualRiskPanel({ sanitizedPayload, locale, onMaskTerm, onMaskAll }: ResidualRiskPanelProps) {
   const warnings = scanResidualRisks(sanitizedPayload).slice(0, 12);
   if (warnings.length === 0) return null;
   const t = translator(locale);
@@ -30,9 +31,21 @@ export function ResidualRiskPanel({ sanitizedPayload, locale, onMaskTerm }: Resi
       data-testid="residual-risk-panel"
       className="rounded-md border border-[#B45309]/30 bg-[#FFFBEB] p-3 text-[12px]"
     >
-      <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#92400E]">
-        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-        <span>{t(UI.inspector.residualTitle(warnings.length))}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#92400E]">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          <span>{t(UI.inspector.residualTitle(warnings.length))}</span>
+        </div>
+        {onMaskAll && warnings.length > 0 && (
+          <button
+            type="button"
+            data-testid="mask-all-residual-btn"
+            onClick={() => onMaskAll(warnings.map((w) => ({ value: w.snippet, role: suggestedRole(w.kind) })))}
+            className="rounded bg-[#92400E] px-2.5 py-1 font-mono text-[10.5px] font-semibold text-[#FFFFFF] hover:bg-[#78350F]"
+          >
+            {t(UI.inspector.residualMaskAll(warnings.length))}
+          </button>
+        )}
       </div>
       <p className="mt-1 text-[11.5px] leading-snug text-[#78350F]">
         {t(UI.inspector.residualHint)}

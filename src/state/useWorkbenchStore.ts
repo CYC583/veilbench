@@ -631,6 +631,64 @@ export function useWorkbenchStore() {
     [documents, entitiesByDoc, recomputeSecurityProof, vault]
   );
 
+  const addCustomTermsBatch = useCallback(
+    async (items: Array<{ value: string; role: SemanticRole }>) => {
+      const valid = items
+        .map((it) => ({ value: it.value.trim(), role: it.role }))
+        .filter((it) => it.value.length >= 2 && documents.some((d) => d.rawText.toLowerCase().includes(it.value.toLowerCase())));
+      if (valid.length === 0) return;
+
+      let workingVault = vault;
+      const nextEntitiesByDoc: Record<string, PiiEntity[]> = { ...entitiesByDoc };
+      const nextDocs: WorkbenchDocument[] = [];
+      for (const d of documents) {
+        const previous = entitiesByDoc[d.id] ?? [];
+        const disabled = new Set(previous.filter((e) => !e.enabled).map((e) => e.originalValue));
+        const airlock = runLocalAirlock({
+          documentId: d.id,
+          rawText: d.rawText,
+          existingVault: workingVault,
+          nanoCandidates: previous
+            .filter((e) => e.bbox)
+            .map((e) => ({ value: e.originalValue, role: e.role, bbox: e.bbox })),
+          manualCandidates: valid,
+        });
+        workingVault = airlock.vault;
+        const recomputed = airlock.entities.map((e) => (disabled.has(e.originalValue) ? { ...e, enabled: false } : e));
+        const kept = previous.filter((p) => !recomputed.some((e) => e.originalValue === p.originalValue));
+        const entities = [...recomputed, ...kept];
+        nextEntitiesByDoc[d.id] = entities;
+        nextDocs.push({
+          ...d,
+          sanitizedText: applyRedactionWithToggles(d.rawText, entities),
+          redactedImageDataUrl: await burnImageForEntities(d, entities),
+        });
+      }
+      setVault(workingVault);
+      setEntitiesByDoc(nextEntitiesByDoc);
+      setDocuments(nextDocs);
+      await recomputeSecurityProof(nextDocs, workingVault, nextEntitiesByDoc);
+    },
+    [documents, entitiesByDoc, recomputeSecurityProof, vault]
+  );
+
+  const restoreAllRedactions = useCallback(async () => {
+    const nextEntitiesByDoc: Record<string, PiiEntity[]> = {};
+    const nextDocs: WorkbenchDocument[] = [];
+    for (const d of documents) {
+      const restored = (entitiesByDoc[d.id] ?? []).map((e) => (e.enabled ? e : { ...e, enabled: true }));
+      nextEntitiesByDoc[d.id] = restored;
+      nextDocs.push({
+        ...d,
+        sanitizedText: applyRedactionWithToggles(d.rawText, restored),
+        redactedImageDataUrl: await burnImageForEntities(d, restored),
+      });
+    }
+    setEntitiesByDoc(nextEntitiesByDoc);
+    setDocuments(nextDocs);
+    await recomputeSecurityProof(nextDocs, vault, nextEntitiesByDoc);
+  }, [documents, entitiesByDoc, recomputeSecurityProof, vault]);
+
   const tryLeak = useCallback(async () => {
     const docId = activeDocId ?? documents[0]?.id;
     const target = docId ? entitiesByDoc[docId]?.find((e) => e.enabled) : undefined;
@@ -1257,6 +1315,8 @@ export function useWorkbenchStore() {
       removeDocument,
       toggleEntityRedaction,
       addCustomTerm,
+      addCustomTermsBatch,
+      restoreAllRedactions,
       setImageReviewed,
       addManualRegion,
       undoManualRegion,

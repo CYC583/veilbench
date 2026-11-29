@@ -18,16 +18,17 @@ const key = tabId => 'intake-' + tabId;
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: menuId, title: 'Check with VeilBench', contexts: ['selection'] });
 });
-async function openSelection(info, source) {
-  if (info.menuItemId !== menuId || !info.selectionText?.trim()) return;
-  if (info.selectionText.length > maxLength) {
+async function deliverPayloadToWorkbench(title, text) {
+  if (typeof text !== 'string' || !text.trim()) return false;
+  if (text.length > maxLength) {
     // The destination enforces the same size limit. Never submit a silently truncated document.
     await chrome.tabs.create({ url: chrome.runtime.getURL('too-long.html') });
-    return;
+    return false;
   }
-  const payload = { type: 'veilbench.intake.v1', title: (source?.title?.trim() || 'Browser selection').slice(0, 120), text: info.selectionText };
+  const dest = await getDestination();
+  const payload = { type: 'veilbench.intake.v1', title: (title?.trim() || 'Browser capture').slice(0, 120), text };
   // An already loaded workbench may contain unsaved local work. Deliver without reloading it.
-  const candidates = await chrome.tabs.query({ url: destination });
+  const candidates = await chrome.tabs.query({ url: dest });
   for (const tab of candidates) {
     if (!Number.isInteger(tab.id)) continue;
     try {
@@ -37,7 +38,7 @@ async function openSelection(info, source) {
         // Once posted, a closing window must not send the same selection to a second tab.
         await chrome.tabs.update(tab.id, { active: true }).catch(() => {});
         await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
-        return;
+        return true;
       }
     } catch {
       // A pre-install tab has no content script, or the tab navigated during the handshake.
@@ -48,10 +49,17 @@ async function openSelection(info, source) {
   const slot = key(target.id);
   try {
     await chrome.storage.session.set({ [slot]: { payload, expires: Date.now() + ttl } });
-    await chrome.tabs.update(target.id, { url: destination });
+    await chrome.tabs.update(target.id, { url: dest });
+    return true;
   } catch {
     await chrome.storage.session.remove(slot);
+    return false;
   }
+}
+
+async function openSelection(info, source) {
+  if (info.menuItemId !== menuId || !info.selectionText?.trim()) return;
+  await deliverPayloadToWorkbench(source?.title?.trim() || 'Browser selection', info.selectionText);
 }
 let lastSelection = Promise.resolve();
 chrome.contextMenus.onClicked.addListener((info, source) => {
@@ -96,5 +104,18 @@ function handle(message, sender, respond, verify) {
   void operation.then(() => { if (claims.get(slot) === operation) claims.delete(slot); });
   return true;
 }
-chrome.runtime.onMessage.addListener((message, sender, respond) => handle(message, sender, respond, false));
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id === chrome.runtime.id && message?.type === 'veilbench.sidepanel-deliver.v1') {
+    const docs = Array.isArray(message.docs) ? message.docs : [{ title: message.title, text: message.text }];
+    lastSelection = lastSelection.catch(() => {}).then(async () => {
+      let sent = 0;
+      for (const doc of docs) {
+        if (await deliverPayloadToWorkbench(doc?.title, doc?.text)) sent++;
+      }
+      respond({ ok: sent > 0, sent });
+    });
+    return true;
+  }
+  return handle(message, sender, respond, false);
+});
 chrome.runtime.onMessageExternal.addListener((message, sender, respond) => handle(message, sender, respond, true));

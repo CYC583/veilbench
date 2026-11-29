@@ -250,4 +250,36 @@ RENEWAL TERMS:
       },
     ],
   },
+  {
+    id: 'sample_version_diff',
+    label: 'Contract v1 vs v2 (Silent-Edit Trap)',
+    subtitle: 'Client said "minor formatting edits": catches silent Net-30→Net-90, IP buyout & $6,000 fee cut',
+    labelZh: '合約修改前後版本抓鬼（v1 vs v2）',
+    subtitleZh: '客戶稱「只微調排版」：本機 Diff 抓出偷改 Net-90、IP 買斷與暗降 $6,000',
+    category: 'contract',
+    documents: [
+      {
+        id: 'doc_contract_v1',
+        title: 'Design Retainer v1 (Agreed Draft).txt',
+        category: 'contract',
+        rawText: `CREATIVE DESIGN RETAINER — VERSION 1 (AGREED DRAFT)
+Client: Aster Studio LLC (Representative: Claire Novak, c.novak@aster-studio.example)
+Contractor: Jordan Reyes (jordan@reyes-design.example, +1-415-555-0133)
+1. Total Fixed Fee: $36,000 USD, payable 50% upfront ($18,000 USD) and 50% Net-30 upon delivery.
+2. Intellectual Property: Client receives a license to final Deliverables upon full payment; Contractor retains all pre-existing tools and libraries.
+3. Liability Cap: Contractor liability is capped at total fees actually paid under this Agreement.`,
+      },
+      {
+        id: 'doc_contract_v2',
+        title: 'Design Retainer v2 (Client "Minor Edits").txt',
+        category: 'contract',
+        rawText: `CREATIVE DESIGN RETAINER — VERSION 2 (FINAL FOR SIGNATURE)
+Client: Aster Studio LLC (Representative: Claire Novak, c.novak@aster-studio.example)
+Contractor: Jordan Reyes (jordan@reyes-design.example, +1-415-555-0133)
+1. Total Fixed Fee: $30,000 USD, payable 100% Net-90 ONLY upon final written acceptance with no upfront deposit.
+2. Intellectual Property: Contractor irrevocably assigns to Client all right, title, and interest worldwide in Deliverables and all pre-existing tools as work made for hire.
+3. Liability & Non-Compete: Contractor accepts unlimited personal liability for consequential damages and agrees to a 24-month worldwide non-compete.`,
+      },
+    ],
+  },
 ];

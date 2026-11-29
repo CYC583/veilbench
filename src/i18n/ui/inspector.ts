@@ -100,4 +100,36 @@ export const inspector = {
     zh: 'Layer 3 會驗證已啟用的遮蔽；此啟發式掃描會標出仍可見的數字或疑似名稱，方便您補遮。',
   },
   residualMaskBtn: { en: 'Mask', zh: '遮蔽' },
+  residualMaskAll: (n: number) => ({
+    en: `Mask all ${n} items`,
+    zh: `一鍵全部遮蔽（${n} 項）`,
+  }),
+  downloadAuditBundle: {
+    en: 'Download Verifiable Audit Bundle',
+    zh: '一鍵匯出可驗證稽核包',
+  },
+  sandboxTitle: {
+    en: 'Live Red-Team Leak Sandbox (Layer 3)',
+    zh: '即時紅隊外洩攻防沙盒（Layer 3 斷路器）',
+  },
+  sandboxHint: {
+    en: 'Test how Layer 3 blocks leaks before a single byte leaves your browser:',
+    zh: '任選一種外洩攻擊，當場驗證 Layer 3 如何在任何位元組離開瀏覽器前瞬間攔截：',
+  },
+  sandboxPresetApiKey: {
+    en: 'Inject raw API key',
+    zh: '模擬偷塞 API Key',
+  },
+  sandboxPresetEmailMoney: {
+    en: 'Inject raw email + $48,000',
+    zh: '模擬夾帶 Email + 金額',
+  },
+  sandboxReset: {
+    en: 'Reset sandbox & re-enable masks',
+    zh: '重設沙盒並恢復全部遮蔽',
+  },
+  sandboxSimulatedBadge: {
+    en: 'SIMULATED ATTACK BLOCKED · 0 BYTES SENT',
+    zh: '模擬攻擊已攔截 · 送出 0 BYTES',
+  },
 } satisfies Record<string, Msg | MsgFn<never[]>>;
