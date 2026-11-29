@@ -64,7 +64,7 @@ export function TopCommandBar({
       : 'border-[#E2E5EA] bg-[#F1F3F5] text-[#5C626E]';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E2E5EA] bg-[#FFFFFF]/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 border-b border-[#E2E5EA] bg-[#FFFFFF]/95 shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-sm">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-md border border-[#0F766E]/25 bg-[#0F766E] text-white">
