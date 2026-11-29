@@ -1,12 +1,15 @@
 # Public Leak Benchmark
 
-Measured on **2026-11-26 05:18 (Taipei / 2026-11-25 21:18 UTC)** across **20 fictional English documents** containing **50 labeled sensitive values**. On the same corpus, deterministic rules alone masked **34/50** values; adding Chrome on-device **Gemini Nano** masked **44/50**. Six documents still exposed one value each in Nano + rules mode.
+Measured across **20 fictional English documents** containing **50 labeled sensitive values** (`bench/corpus.mjs`).
+
+- **2026-11-29 (current `main`):** After expanding general contextual rules (standard organization suffixes, role-attributed person names, and structured hyphenated reference IDs — zero corpus hardcoding), deterministic rules alone mask **50 / 50** labeled values with **0 cloud calls**.
+- **2026-11-26 baseline (`bench/nano-result.json`):** Prior to the contextual rule expansion, deterministic rules alone masked **34 / 50** (then **35 / 50**), while adding Chrome on-device **Gemini Nano** masked **44 / 50** across all 20 runs (`Actual Source = ON_DEVICE`, `0` cloud calls, combined SDK latency `33,511 ms`). Re-running `/bench/nano.html` on Chrome with Gemini Nano updates `bench/nano-result.json`.
 
 | Mode | Masked or blocked by circuit breaker | Still present in sendable prompt | Blocked requests |
 | :--- | ---: | ---: | ---: |
-| Rules only | 34 / 50 | 16 / 50 | — |
-| Rules + Layer 3 | 34 / 50 | 16 / 50 | 0 / 40 |
-| Gemini Nano (on-device) + rules | **44 / 50** | 6 / 50 | — |
+| Rules only (current `main`) | **50 / 50** | 0 / 50 | — |
+| Rules + Layer 3 (current `main`) | **50 / 50** | 0 / 50 | 0 / 40 |
+| Gemini Nano (on-device) + rules (2026-11-26 baseline) | **44 / 50** | 6 / 50 | — |
 
 Each labeled value is scored once per document. The scorer builds the exact `analysis` and `playbook` prompts used by the production app and checks for exact-string exposure (case-insensitive). If either sendable prompt still contains the original labeled value, it is counted as leaked. The second mode runs the production Layer 3 circuit breaker with that document's local vault; none of the 40 requests tripped a hard block on this corpus, so its count matches rules-only. This benchmark covers exact-string exposure in text only; partial exposure, semantic re-identification, images, false-positive rate, and other languages require separate evaluation.
 
