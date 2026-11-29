@@ -31,11 +31,11 @@ export const intake = {
     zh: '本機零外洩隱私氣閘 — 開始稽核文件',
   },
   intro: {
-    en: 'For freelancers and small studios reviewing client contracts and quotes. Load a sample below or drop your own text/image scan — every identifier, secret key and image region is redacted locally before any cloud escalation.',
-    zh: '給審閱客戶合約與報價單的自由工作者與小型工作室。選擇下方範例，或直接拖曳文字／掃描件；所有個資都會先在瀏覽器端以 3 層防禦鎖定與塗黑，再決定是否上雲。',
+    en: 'For freelancers and small studios reviewing client contracts and quotes. Load a scenario below or drop your own text/image scan — every identifier, secret key and image region is redacted locally before any cloud escalation.',
+    zh: '給審閱客戶合約與報價單的接案者與小型工作室。選擇下方實戰範例，或直接拖曳文字／掃描件；所有個資都會先在瀏覽器端以 3 層防禦鎖定與塗黑，再決定是否上雲。',
   },
   backToWorkspace: { en: 'Back to Workspace', zh: '返回工作區' },
-  bundlesTitle: { en: 'One-Click Evaluation Bundles (Zero Setup)', zh: '一鍵載入評審示範包（含程式生成掃描圖）' },
+  bundlesTitle: { en: 'One-Click Scenarios (Zero Setup)', zh: '一鍵載入實戰範例（免設定，立即體驗）' },
   docCount: (n: number): Msg => ({
     en: `${n} ${n > 1 ? 'DOCS' : 'DOC'}`,
     zh: `${n} 份文件`,

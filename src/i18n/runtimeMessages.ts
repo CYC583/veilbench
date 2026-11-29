@@ -9,6 +9,7 @@ const RULES: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/^Layer 1\/2\/3: Scanning PII strictly on-device & locking Local Vault\.\.\.$/, () => 'Layer 1/2/3：在裝置端掃描個資並鎖定本機代號庫…'],
   [/^Stage 2: Running rapid risk triage on-device via Chrome Gemini Nano\.\.\.$/, () => 'Stage 2：在裝置端以 Chrome Gemini Nano 執行快速風險篩檢…'],
   [/^Stage 2: Running rapid risk triage via Firebase AI Logic \(Sanitized Payload\)\.\.\.$/, () => 'Stage 2：以脫敏內容透過 Firebase AI Logic 執行快速風險篩檢…'],
+  [/^Stage 2 \+ 4: on-device first verdict and cloud deep audit running in parallel\.\.\.$/, () => 'Stage 2 + 4：裝置端初判與雲端深度稽核同步執行中…'],
   [/^Stage 4: Running Cross-Document Contradiction & Redline Audit via Cloud Gemini \(Zero-PII Verified\)\.\.\.$/, () => 'Stage 4：Cloud Gemini 正在進行跨文件矛盾與紅線稽核（已驗證零個資）…'],
   [/^Stage 4: Synthesizing Interactive Redline Diff & Negotiation Playbook via Cloud Gemini\.\.\.$/, () => 'Stage 4：Cloud Gemini 正在產生紅線修訂與談判劇本…'],
   [/^Sending sanitized follow-up & re-hydrating response locally\.\.\.$/, () => '送出脫敏後的追問，並在本機還原回覆…'],

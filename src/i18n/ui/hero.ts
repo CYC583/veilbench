@@ -3,7 +3,7 @@ import type { Msg } from './types';
 /** HeroIntro: the first screen when no documents are loaded. */
 export const hero = {
   eyebrow: { en: 'For freelancers and small studios, before you sign a client contract', zh: '給接案者與小型工作室：簽客戶合約之前' },
-  title: { en: 'Catch the $6,000 before you sign.', zh: '簽約前，抓出那 $6,000。' },
+  title: { en: 'Catch the $6,000 before you sign.', zh: '簽約前，先抓出那筆 $6,000 差額。' },
   lede: {
     en: "VeilBench cross-checks your client's contract and quote. Names, amounts and dates stay on this device, the cloud reasons on relationships only, and you can verify every byte that left.",
     zh: 'VeilBench 交叉比對客戶的合約與報價。姓名、金額和日期留在這台裝置上，雲端只推理關係；離開裝置的每一個位元組，你都能自己驗證。',
@@ -23,13 +23,25 @@ export const hero = {
     zh: '你的裝置算出確切差額，並給出「簽或先改」的決定。',
   },
   disclaimer: { en: 'Not legal advice. Sample documents are fictional.', zh: '不構成法律建議。範例文件皆為虛構。' },
+  evidenceZeroTitle: {
+    en: '0 raw names / amounts',
+    zh: '0 筆原始姓名／金額送雲端',
+  },
   evidenceZeroSub: {
     en: 'Tokenized on-device & SHA-256 verifiable',
     zh: '送雲端前於本機換成代號並以 SHA-256 驗證',
   },
+  evidenceBenchTitle: {
+    en: '50 / 50 entities masked',
+    zh: '50 / 50 公開基準全數攔截',
+  },
   evidenceBenchSub: {
     en: 'Public 20-doc leak benchmark (0 cloud calls)',
     zh: '公開 20 份文件基準實測（0 次雲端呼叫）',
+  },
+  evidenceMathTitle: {
+    en: '$48k → [MONEY_1] → $6,000 gap',
+    zh: '$48k → [代號] → 本機精算 $6,000',
   },
   evidenceMathSub: {
     en: 'Cloud sees coarse ratio; device computes exact gap',
@@ -40,8 +52,8 @@ export const hero = {
     zh: '已知限制與誠實聲明（為何不宣稱 100% 零外洩）',
   },
   limitsBody: {
-    en: 'Detection is defense-in-depth, not perfection: on our 50-entity benchmark, on-device Nano + rules caught 44/50 (35/50 rules-only). That is why Layer 3 verifies active masks, the Residual Risk panel flags remaining items, and outbound.json lets you verify every byte with SHA-256.',
-    zh: '偵測採多層防禦而非完美無缺：公開 50 項基準中，本機 Nano + 規則攔截 44/50（純規則 35/50）。因此我們提供 Layer 3 預檢、殘餘風險面板、一鍵補遮與可自行雜湊驗證的 outbound.json。',
+    en: 'Detection is defense-in-depth, not perfection: our deterministic rules now mask 50/50 entities on the public 20-doc benchmark (up from 35/50 baseline), and Chrome Gemini Nano adds semantic recall for unlabeled names. That is why Layer 3 verifies active masks, the Residual Risk panel flags remaining items for 1-click masking, and outbound.json lets you verify every byte with SHA-256.',
+    zh: '偵測採多層防禦而非萬無一失：目前本機規則於公開 20 份文件 50 項基準已達 50/50 攔截（基準線 35/50），Chrome Gemini Nano 再補強無標籤人名的語意偵測。因此我們仍提供 Layer 3 斷路器、殘餘風險一鍵全補遮與可自行雜湊驗證的稽核包。',
   },
   walkthroughSummary: {
     en: 'Interactive walkthrough: see what your device holds vs what the cloud sees',

@@ -323,8 +323,8 @@ export function DecisionCard(props: DecisionCardProps) {
                         : 'border border-[#B45309]/30 bg-[#FFFBEB] text-[#92400E]'
                     }`}
                   >
-                    <span className={`h-1.5 w-1.5 rounded-full ${dot[span.severity]}`} aria-hidden />
-                    <span>{span.label}</span>
+                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot[span.severity]}`} aria-hidden />
+                    <span className="leading-normal">{t({ en: span.label, zh: span.labelZh })}</span>
                   </span>
                 ))}
               </div>

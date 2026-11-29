@@ -22,7 +22,7 @@ export const decision = {
     zh: '雲端暫時不可用 — 顯示裝置端與快取結果',
   },
   workingOnVerdict: { en: 'Working on the first verdict…', zh: '正在產生初判…' },
-  moneyDisagree: { en: 'Money your documents disagree on', zh: '合約與報價對不上的金額' },
+  moneyDisagree: { en: 'Money your documents disagree on', zh: '文件間對不上的金額' },
   gapExplain: (a: string, op: string, b: string, bucket: string) => ({
     en: `Computed on this device. The cloud only saw ${a} ${op} ${b}, a ${bucket} gap.`,
     zh: `在這台裝置上算出。雲端只看到 ${a} ${op} ${b}，差距 ${bucket}。`,

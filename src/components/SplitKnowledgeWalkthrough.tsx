@@ -14,7 +14,7 @@ const STEPS = [
  * exactly what the device holds vs what Cloud Gemini sees at each step.
  */
 export function SplitKnowledgeWalkthrough({ locale }: { locale: SupportedLocale }) {
-  const [stepIdx, setStepIdx] = useState(2);
+  const [stepIdx, setStepIdx] = useState(0);
   const current = STEPS[stepIdx];
   const t = translator(locale);
 

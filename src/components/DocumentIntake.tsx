@@ -163,7 +163,7 @@ export function DocumentIntake({
                     ) : (
                       <FileText className="h-3.5 w-3.5 text-[#5C626E]" />
                     )}
-                    <span className="max-w-[220px] truncate">{doc.title}</span>
+                    <span className="max-w-[380px] truncate">{doc.title}</span>
                   </button>
                   <button
                     type="button"
@@ -200,9 +200,9 @@ export function DocumentIntake({
         <div className="lg:col-span-7">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-[#141518]">
+              <h2 className="text-[20px] font-semibold tracking-[-0.025em] text-[#141518]">
                 {t(UI.intake.heading)}
-              </h1>
+              </h2>
               <p className="mt-1 max-w-[65ch] text-[14px] leading-relaxed text-[#5C626E]">
                 {t(UI.intake.intro)}
               </p>
@@ -256,21 +256,40 @@ export function DocumentIntake({
 
         <div className="flex flex-col justify-between rounded-md border border-[#E2E5EA] bg-[#F8F9FA] p-4 lg:col-span-5">
           <form onSubmit={handleSubmit} className="flex h-full flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#5C626E]">
+            <div className="space-y-2">
+              <span className="block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5C626E]">
                 {t(UI.intake.customTitle)}
               </span>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as DocumentCategory)}
+              <div
+                role="radiogroup"
                 aria-label={t(UI.intake.categoryLabel)}
-                className="rounded border border-[#E2E5EA] bg-[#FFFFFF] px-2 py-1 text-[12px] text-[#141518] focus:border-[#0F766E] focus:outline-none"
+                className="flex flex-wrap gap-1.5"
               >
-                <option value="contract">{t(UI.intake.catContract)}</option>
-                <option value="medical">{t(UI.intake.catMedical)}</option>
-                <option value="financial">{t(UI.intake.catFinancial)}</option>
-                <option value="custom">{t(UI.intake.catOther)}</option>
-              </select>
+                {([
+                  ['contract', UI.intake.catContract],
+                  ['medical', UI.intake.catMedical],
+                  ['financial', UI.intake.catFinancial],
+                  ['custom', UI.intake.catOther],
+                ] as const).map(([val, msg]) => {
+                  const selected = category === val;
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setCategory(val)}
+                      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11.5px] font-medium leading-normal transition-all ${
+                        selected
+                          ? 'border-[#0F766E] bg-[#0F766E] text-[#FFFFFF] shadow-sm'
+                          : 'border-[#E2E5EA] bg-[#FFFFFF] text-[#475569] hover:border-[#0F766E]/50 hover:text-[#141518]'
+                      }`}
+                    >
+                      {t(msg)}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div

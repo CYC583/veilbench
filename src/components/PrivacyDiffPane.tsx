@@ -259,21 +259,40 @@ export function PrivacyDiffPane({
               placeholder={t(UI.privacyDiff.termPlaceholder)}
               className="min-h-[36px] min-w-0 flex-1 rounded border border-[#E2E5EA] bg-[#FFFFFF] px-2.5 text-[12.5px] text-[#141518] sm:max-w-[320px]"
             />
-            <select
+            <div
+              role="radiogroup"
               aria-label={t(UI.privacyDiff.typeLabel)}
-              value={customRole}
-              onChange={(e) => setCustomRole(e.target.value as SemanticRole)}
-              className="min-h-[36px] rounded border border-[#E2E5EA] bg-[#FFFFFF] px-2 text-[12.5px] text-[#141518]"
+              className="inline-flex flex-wrap items-center gap-1 rounded-md border border-[#E2E5EA] bg-[#FFFFFF] p-1"
             >
-              <option value="PERSON_NAME">{t(UI.privacyDiff.rolePerson)}</option>
-              <option value="ORGANIZATION">{t(UI.privacyDiff.roleOrganization)}</option>
-              <option value="ADDRESS">{t(UI.privacyDiff.roleAddress)}</option>
-              <option value="OTHER_PII">{t(UI.privacyDiff.roleOther)}</option>
-            </select>
+              {([
+                ['PERSON_NAME', UI.privacyDiff.rolePerson],
+                ['ORGANIZATION', UI.privacyDiff.roleOrganization],
+                ['ADDRESS', UI.privacyDiff.roleAddress],
+                ['OTHER_PII', UI.privacyDiff.roleOther],
+              ] as const).map(([val, msg]) => {
+                const selected = customRole === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setCustomRole(val)}
+                    className={`rounded px-2.5 py-1 text-[11.5px] font-medium leading-normal transition-colors ${
+                      selected
+                        ? 'bg-[#0F766E] text-[#FFFFFF]'
+                        : 'text-[#475569] hover:bg-[#F1F5F9] hover:text-[#141518]'
+                    }`}
+                  >
+                    {t(msg)}
+                  </button>
+                );
+              })}
+            </div>
             <button
               type="submit"
               disabled={isBusy || customTerm.trim().length < 2}
-              className="min-h-[36px] rounded border border-[#0F766E]/40 bg-[#FFFFFF] px-3 text-[12.5px] font-medium text-[#0F766E] disabled:opacity-50"
+              className="min-h-[36px] rounded-md bg-[#0F766E] px-3.5 text-[12.5px] font-medium leading-normal text-[#FFFFFF] transition-colors hover:bg-[#0D655E] disabled:border disabled:border-[#CBD5E1] disabled:bg-[#F1F5F9] disabled:text-[#64748B]"
             >
               {t(UI.privacyDiff.maskIt)}
             </button>
